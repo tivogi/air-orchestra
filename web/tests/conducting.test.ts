@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest'
+import { perform, type Part } from '../bench/conducting.ts'
+import { listen } from '../bench/listen.ts'
+import { SCENES } from '../bench/scenes.ts'
+import { Maestro } from '../src/gestures/maestro.ts'
+import { CONDUCTOR, VISITOR } from '../src/gestures/podium.ts'
+import type { Frame, GestureEvent } from '../src/gestures/types.ts'
+
+const SEEDS = [1, 2, 3, 4, 5]
+const beats = (n: number, bpm: number, size?: number): Part => ({ do: 'beats', bpm: Array.from({ length: n }, () => bpm), ...(size ? { size } : {}) })
+
+describe('the orchestra follows the hand', () => {
+  it.each(Object.keys(SCENES))('plays one beat per stroke: %s', (scene) => {
+    for (const seed of SEEDS) {
+      const performance = perform(seed, SCENES[scene]!)
+      expect(listen(performance).sounded).toHaveLength(performance.strokes.length)
+    }
+  })
+
+  it('starts with a single upbeat', () => {
+    const p = perform(7, () => [{ do: 'rest', seconds: 1 }, beats(1, 90), { do: 'rest', seconds: 2 }])
+    const { sounded } = listen(p)
+    expect(sounded).toHaveLength(1)
+    expect(Math.abs(sounded[0]! - p.strokes[0]!.to - VISITOR.lead)).toBeLessThan(0.12)
+  })
+
+  it('waits for as long as the hand is still', () => {
+    const p = perform(3, () => [{ do: 'rest', seconds: 1 }, beats(8, 80), { do: 'rest', seconds: 6 }, beats(4, 80)])
+    const { sounded } = listen(p)
+    const [hold] = p.holds.filter((h) => h.from > 1.5)
+    expect(sounded.filter((t) => t > hold!.from + 0.25 && t < hold!.to)).toEqual([])
+    expect(sounded).toHaveLength(12)
+  })
+
+  it('stays silent in front of a hand that only rests', () => {
+    expect(listen(perform(9, () => [{ do: 'rest', seconds: 40 }])).sounded).toEqual([])
+  })
+
+  it('never uses a picture that has not arrived yet', () => {
+    const p = perform(4, SCENES.breathing!)
+    const cut = { ...p, frames: p.frames.slice(0, 500) }
+    const whole = listen(p).sounded
+    const part = listen(cut).sounded
+    expect(part.length).toBeGreaterThan(5)
+    expect(part).toEqual(whole.slice(0, part.length))
+  })
+
+  it('gives conductors the delay they expect', () => {
+    const p = perform(2, SCENES.steady!)
+    const late = (lead: typeof VISITOR) => {
+      const off = listen(p, lead).sounded.map((t, i) => t - p.strokes[i]!.to).sort((a, b) => a - b)
+      return off[off.length >> 1]!
+    }
+    expect(late(CONDUCTOR) - late(VISITOR)).toBeCloseTo(0.1, 1)
+  })
+
+  it('gets louder with larger strokes, and stays level inside a stroke', () => {
+    const level = (size: number) => listen(perform(5, () => [{ do: 'rest', seconds: 1 }, beats(6, 90, 0.2), beats(8, 90, size)])).levels.at(-20)!.level
+    expect(level(0.07)).toBeLessThan(level(0.12))
+    expect(level(0.12)).toBeLessThan(level(0.22))
+  })
+})
+
+describe('the rest of the hands', () => {
+  const p = perform(6, () => [{ do: 'rest', seconds: 1 }, beats(24, 90)])
+  const play = (other: (time: number) => Frame['other'], baton = (_: number) => true) => {
+    const maestro = new Maestro((x) => (x < 0.33 ? 0 : x > 0.66 ? 2 : 1))
+    const events: GestureEvent[] = []
+    const moods: string[] = []
+    let notes = 0
+    for (const f of p.frames) {
+      const heard = maestro.step({ time: f.time, baton: baton(f.time) ? { x: f.x, y: f.y, fist: 0 } : null, other: other(f.time) })
+      events.push(...heard.events)
+      moods.push(heard.mood)
+      notes += heard.slices.filter((s) => Number.isInteger(s.to) && s.to > s.from).length
+    }
+    return { events, moods, notes }
+  }
+
+  it('cues a section once, after pointing at it for a moment', () => {
+    const { events } = play((t) => (t > 4 && t < 6 ? { x: 0.1, y: 0.4, fist: 0 } : null))
+    expect(events.filter((e) => e.type === 'cue')).toMatchObject([{ section: 0 }])
+  })
+
+  it('ignores a hand that crosses the picture', () => {
+    const { events } = play((t) => (t > 4 && t < 4.4 ? { x: (t - 4) / 0.4, y: 0.4, fist: 0 } : null))
+    expect(events.filter((e) => e.type === 'cue')).toEqual([])
+  })
+
+  it('cuts with a fist, and needs more than one uncertain picture', () => {
+    expect(play((t) => (t > 5 && t < 5.05 ? { x: 0.5, y: 0.5, fist: 1 } : { x: 0.5, y: 0.5, fist: 0 })).events.some((e) => e.type === 'cut')).toBe(false)
+    expect(play((t) => ({ x: 0.5, y: 0.5, fist: t > 5 && t < 6 ? 1 : 0 })).events.filter((e) => e.type === 'cut')).toHaveLength(1)
+  })
+
+  it('goes on for two seconds without the hand, and then waits for it', () => {
+    const { events, notes } = play(() => null, (t) => t < 6)
+    expect(events.filter((e) => e.type === 'hand_lost')).toHaveLength(1)
+    const alone = p.strokes.filter((s) => s.to < 6).length
+    expect(notes).toBeGreaterThanOrEqual(alone + 2)
+    expect(notes).toBeLessThanOrEqual(alone + 5)
+  })
+})

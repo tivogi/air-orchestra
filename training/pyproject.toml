@@ -1,0 +1,25 @@
+[project]
+name = "hands"
+version = "0.1.0"
+description = "Learns to tell a fist from an open hand, and measures it on people it never saw"
+requires-python = ">=3.12"
+dependencies = ["numpy>=2", "scipy>=1.14", "scikit-learn>=1.6"]
+
+[project.scripts]
+hands = "hands.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hands"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
