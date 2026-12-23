@@ -1,0 +1,10 @@
+/* A concert hall seen from the podium: plum dark, velvet, bronze, reeds and felt. */
+:root {
+  --hall: #35153f;
+  --velvet: #7a1e48;
+  --bronze: #e3a83b;
+  --reed: #8dbfa8;
+  --felt: #f0dfe9;
+  --title: "Bodoni Moda", "Bodoni 72", serif;
+  --text: "Alegreya Sans", system-ui, sans-serif;
+}
