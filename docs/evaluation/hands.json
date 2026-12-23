@@ -1,0 +1,68 @@
+{
+ "split": "test",
+ "hands": 201119,
+ "people": 4105,
+ "fist": {
+  "shown": 4877,
+  "roc_auc": 0.9987,
+  "roc_auc_95": [
+   0.99796,
+   0.99931
+  ],
+  "pr_auc": 0.9889,
+  "caught": 0.974,
+  "caught_95": [
+   0.96826,
+   0.9797
+  ],
+  "false_per_1000": 0.489,
+  "worst": {
+   "point": 10.26,
+   "dislike": 2.03,
+   "little_finger": 1.83,
+   "one": 1.82
+  }
+ },
+ "open": {
+  "shown": 14911,
+  "roc_auc": 0.9996,
+  "roc_auc_95": [
+   0.99936,
+   0.99977
+  ],
+  "pr_auc": 0.9971,
+  "caught": 0.9962,
+  "caught_95": [
+   0.99497,
+   0.99745
+  ],
+  "false_per_1000": 5.161,
+  "worst": {
+   "timeout": 47.09,
+   "no_gesture": 18.29,
+   "holy": 13.65,
+   "grabbing": 7.86
+  }
+ },
+ "rule_fist": {
+  "roc_auc": 0.95279,
+  "pr_auc": 0.1922
+ },
+ "shaken": {
+  "2%": {
+   "roc_auc": 0.99862,
+   "caught": 0.9699,
+   "false_per_1000": 0.545
+  },
+  "5%": {
+   "roc_auc": 0.99768,
+   "caught": 0.9081,
+   "false_per_1000": 1.519
+  },
+  "10%": {
+   "roc_auc": 0.98023,
+   "caught": 0.6715,
+   "false_per_1000": 6.788
+  }
+ }
+}

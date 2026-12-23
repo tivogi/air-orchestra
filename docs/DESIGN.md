@@ -1,63 +1,66 @@
 # Design
 
-**Idea: the staff is yours.** Five lines cross the screen as if they were strings. Your hands bend them, and each section of the orchestra is a shape that vibrates.
+**Idea: the staff is yours.** Five lines cross the screen as if they were strings. Your hands bend them, and the orchestra below wakes up section by section.
 
 ## What people should feel
 
-That they already know how to do it. Raise the hand, and everything grows.
+That they already know how to do it. Raise the hand, let it fall, and somebody plays.
 
 ## Signature
 
-The five lines. They are the instrument, the volume meter and the decoration at the same time. They follow a real wave equation: they bend near the hand, and when released they ring until they settle.
+The five lines. They are the score, the volume meter and the scenery at the same time. They follow a wave equation: the baton bends them, each beat plucks them, and they get thicker as the orchestra gets louder. They never cross, because then the notes could not be read.
 
 ## Tokens
 
-`design/tokens.css` holds them. Contrast was measured on the page.
+`web/src/stage/colours.ts` holds them for the drawings and `web/src/style.css` for the text.
 
 | Name | Value | Meaning |
 |---|---|---|
 | Hall | `#35153F` | The dark of a theatre, never black |
 | Velvet | `#7A1E48` | Stage floor |
-| Bronze | `#E3A83B` | Baton and the note that is sounding |
+| Bronze | `#E3A83B` | The baton, the note that is sounding, and the brass |
 | Reed | `#8DBFA8` | Woodwinds |
 | Felt | `#F0DFE9` | Lines, notes, gloves, text |
 
-**Type.** Bodoni Moda for the title, because of its kinship with engraved music. Alegreya Sans, by the Argentine designer Juan Pablo del Peral, for text. Clefs and notes come from Bravura, a music font.
+**Type.** Old Standard, a revival of the types used in nineteenth century printed scores, for the title, the tempo and the directions in italics, as in a real part. Alegreya Sans, by the Argentine designer Juan Pablo del Peral, for buttons and text. Clefs, notes and dynamics are Bravura, a music font. The first version used Bodoni Moda, which belongs to fashion magazines more than to scores.
 
 ## Layout
 
-The staff crosses the middle. The instruments wait below, asleep and dim, on a curved stage. The gloves are large: they tell people what to do before any text. On vertical screens the text goes down, near the thumb.
+The staff crosses the middle and what matters is on it: the note that sounds is bronze and always at the same place, so the eye can rest there. One beat is as wide as it is long, so slowing down pulls the notes apart. Dynamics and the hold use the signs that a musician already reads.
 
-The notes are the real ones of the melody and pass under the baton when they sound. Someone who reads music can check it.
+The instruments stand on a curved stage in the order of a real orchestra. Asleep they are an outline; awake they get their colour. On an upright screen they sit in two rows, strings in front and winds behind, as they do on a real stage.
+
+Before starting, the baton conducts by itself and shows how. Lessons appear one at a time, when they can be used, and leave once learnt.
+
+## The end
+
+The poster is the souvenir: the same score with the spacing, the thickness, the holds and the entries of this performance. Two people never get the same one.
 
 ## Motion
 
 | What moves | Why | How |
 |---|---|---|
-| The lines | They are the sound and the hand | Our own wave simulation, 180 points per line |
-| The gloves | Follow the hand without trembling | `ola`, 130 ms the right and 160 ms the left |
-| The instruments | Show who is playing | They swell with each note of their section |
-| Before starting | Teaches the gesture | The baton conducts by itself, slowly |
+| The lines | They are the sound and the hand | A wave simulation of our own, with a rule that keeps the lines in order |
+| The gloves | Follow the hand | One Euro filter: calm when still, quick when moving |
+| The tip of the baton | Shows the shape of the beat | A trail as long as half a second |
+| The instruments | Show who is playing | They swell with the notes of their section |
+| Before starting | Teaches the gesture | The baton conducts slowly |
 
-`ola` 0.9 KB, MIT. **Reduced motion:** the baton and the notes do not move by themselves. The lines still answer the hand.
-
-Measured at 60 frames per second on a Radeon RX 580 at 1440 by 900.
+With reduced motion, the baton rests, the instruments do not swell and the hold does not breathe. The lines still answer the hand, because that is the instrument.
 
 ## States
 
-Before starting, asking for the camera, playing, hand lost, little light, no camera, sound off, end of the piece with the applause you earned.
+First screen, asking for the camera, loading (the staff draws itself as the instruments arrive), waiting for the first upbeat, playing, holding, silence after a cut, hand lost, little light, paused, applause, poster. Each failure of the camera has its own sentence and leaves the other ways of playing at hand.
 
 ## References
 
 | Reference | What we took | What we left |
 |---|---|---|
-| Engraved scores of the nineteenth century | Proportions of clef, stems and beams | Paper colour |
-| Concert posters of the mid-twentieth century | Instruments reduced to flat shapes | Copying any specific poster |
+| Engraved scores of the nineteenth century | Proportions of clef, stems and beams, italics for directions | Paper colour |
+| Concert posters of the mid-twentieth century | Flat shapes and few colours | Copying any specific poster |
 | White gloves of mime and animation | A hand that reads from afar | Character faces |
 | Vibrating strings under stroboscopic light | The shape of the wave when released | The laboratory look |
 
 ## Do not
 
-Sound bars, particles, neon on black, skeletons drawn over the video, or showing the person's face.
-
-Open `design/key-screen.html` to see it move. `?all` wakes the whole orchestra, `?b=9` chooses a beat, `?l=en` switches language.
+Sound bars, particles, neon on black, skeletons over the video, or the person's face on the screen.

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Air Orchestra</title>
+<meta name="description" content="Conduct Beethoven's Ninth with your hands in front of the webcam. The orchestra follows your beat, and waits when you hold still.">
+<meta name="theme-color" content="#35153f">
+<meta property="og:title" content="The orchestra follows your hands">
+<meta property="og:description" content="Conduct Beethoven's Ninth in front of your webcam. Hold still, and they wait for you.">
+<meta property="og:image" content="%SITE%/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body data-act="lobby">
+<canvas id="hall" aria-hidden="true"></canvas>
+
+<main>
+  <section class="lobby" aria-labelledby="title">
+    <h1 id="title" data-w="title"></h1>
+    <p class="lead" data-w="lead"></p>
+    <div class="podium">
+      <div class="ways">
+        <button class="go" id="camera" data-w="camera"></button>
+        <button class="way" id="pointer"></button>
+        <button class="way" id="watch" data-w="watch"></button>
+      </div>
+      <div class="terms">
+        <label class="lefty"><input type="checkbox" id="lefty"><span data-w="lefty"></span></label>
+        <p id="note" role="status" data-w="privacy"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="playing" aria-labelledby="direction">
+    <p class="tempo" id="tempo" aria-hidden="true"></p>
+    <p class="direction" id="direction" role="status"></p>
+    <div class="desk">
+      <button id="pause" data-w="pause"></button>
+      <button id="mute" data-w="mute" aria-pressed="false"></button>
+      <button id="leave" data-w="leave"></button>
+    </div>
+    <div class="stage" id="stage" role="group"></div>
+    <p class="unseen" data-w="keys"></p>
+  </section>
+
+  <section class="ending" aria-labelledby="done" hidden>
+    <img id="poster" alt="">
+    <div>
+      <h2 id="done" data-w="done" tabindex="-1"></h2>
+      <p data-w="doneLine"></p>
+      <button class="go" id="download" data-w="download"></button>
+      <button class="way" id="once" data-w="once"></button>
+      <button class="way" id="home" data-w="home"></button>
+    </div>
+  </section>
+</main>
+
+<div class="languages" role="group" aria-label="Idioma / Language">
+  <button data-l="es" lang="es" aria-label="Español">ES</button><button data-l="en" lang="en" aria-label="English">EN</button>
+</div>
+<pre id="gauge" hidden></pre>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

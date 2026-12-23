@@ -19,6 +19,7 @@ export interface Heard {
   level: number
 }
 
+
 /**
  * From hands to music, one picture at a time. The camera, the mouse and the
  * recorded tests all come through here, so what is measured is what is played.
@@ -47,8 +48,17 @@ export class Maestro {
     return this.podium.period
   }
 
+  tune(options: Partial<PodiumOptions>): void {
+    this.podium.tune(options)
+  }
+
   nudge(amount: number): void {
     this.dynamics.nudge(amount)
+  }
+
+  /** A beat from the keyboard. */
+  tap(time: number): void {
+    this.podium.tap(time)
   }
 
   cut(time: number): GestureEvent {
@@ -56,10 +66,12 @@ export class Maestro {
     return { type: 'cut', time }
   }
 
+  private mood: Mood = 'waiting'
+
   step(frame: Frame): Heard {
     const { time, baton, other } = frame
     const events: GestureEvent[] = []
-    const before = this.podium.mood
+    const before = this.mood
     if ((baton !== null) !== this.visible) {
       if (this.visible) events.push({ type: 'hand_lost', time })
       else if (time > 0) events.push({ type: 'hand_back', time })
@@ -73,7 +85,7 @@ export class Maestro {
 
     const moving = baton !== null && this.reader.travel(0.35) > STROKE.least
     const slices = this.podium.advance(time, moving ? 1 : 0)
-    const mood = this.podium.mood
+    const mood = (this.mood = this.podium.mood)
     if (mood !== before) {
       if (mood === 'preparing') events.push({ type: 'upbeat', time })
       if (mood === 'holding') events.push({ type: 'hold', time })

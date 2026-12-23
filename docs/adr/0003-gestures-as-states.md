@@ -1,6 +1,6 @@
 # 0003. Gestures as a state machine, not a trained model
 
-**Status:** accepted, 2026-12-23
+**Status:** accepted, 2026-12-23. Partly replaced by [0007](0007-a-small-classifier-for-the-fist.md), for the fist.
 
 ## Context
 

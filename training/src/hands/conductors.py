@@ -55,12 +55,15 @@ def stretches(run: np.ndarray, fps: float):
             continue  # the skeleton jumped to somebody else
         beats = reference(-palm[:, 1], fps)
         if len(beats) >= 6:
-            yield int(start), {
-                "fps": round(fps, 3),
-                "x": palm[:, 0].round(5).tolist(),
-                "y": palm[:, 1].round(5).tolist(),
-                "beats": beats.round(4).tolist(),
-            }
+            yield (
+                int(start),
+                {
+                    "fps": round(fps, 3),
+                    "x": palm[:, 0].round(5).tolist(),
+                    "y": palm[:, 1].round(5).tolist(),
+                    "beats": beats.round(4).tolist(),
+                },
+            )
 
 
 def reference(height: np.ndarray, fps: float) -> np.ndarray:

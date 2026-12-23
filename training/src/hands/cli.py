@@ -13,6 +13,7 @@ RESULTS = ROOT / "docs" / "evaluation"
 def main() -> None:
     parser = argparse.ArgumentParser(prog="hands", description=__doc__)
     steps = parser.add_subparsers(dest="step", required=True)
+    steps.add_parser("fetch", help="download the HaGRID annotations, 719 MB")
     steps.add_parser("extract", help="read the points out of the HaGRID annotations")
     steps.add_parser("train", help="train and choose the bars, without touching the closed people")
     evaluate = steps.add_parser("evaluate", help="measure on the practice people")
@@ -30,7 +31,9 @@ def main() -> None:
 
     from hands import data, model
 
-    if args.step == "extract":
+    if args.step == "fetch":
+        data.fetch(RAW / "hagrid" / "annotations.zip")
+    elif args.step == "extract":
         for split in data.SPLITS:
             out = CACHE / f"hagrid_{split}.npz"
             print(split, data.extract(RAW / "hagrid" / "annotations.zip", split, out))
@@ -50,7 +53,9 @@ def main() -> None:
         from hands.evaluate import report
 
         split = "test" if args.open_test else "val"
-        result = {"split": split, **report(model.read(MODEL), *data.load(CACHE, split))}
+        hands = data.load(CACHE, split)
+        new = data.strangers(CACHE, hands[3], *(("train", "val") if args.open_test else ("train",)))
+        result = {"split": split, **report(model.read(MODEL), *(part[new] for part in hands))}
         text = json.dumps(result, indent=1)
         if args.open_test:
             RESULTS.mkdir(parents=True, exist_ok=True)

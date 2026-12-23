@@ -18,3 +18,7 @@ The first stage is a short test that measures both options in Chrome, Firefox an
 ## Consequences
 
 One day of testing without anything to show. The result is written here.
+
+## Result
+
+The worker works in Chromium with the module version of the library, and uses the GPU there. With a filmed hand, 30 ms pass from the picture to the answer while the page draws at 60 frames per second. If the GPU fails, the same worker uses the processor. The main thread was not needed. Firefox and Safari were not tested.

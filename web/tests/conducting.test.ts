@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { perform, type Part } from '../bench/conducting.ts'
+import { perform, type Part } from '../src/ghost/conducting.ts'
 import { listen } from '../bench/listen.ts'
 import { SCENES } from '../bench/scenes.ts'
 import { Maestro } from '../src/gestures/maestro.ts'

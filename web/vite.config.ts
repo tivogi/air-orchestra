@@ -1,0 +1,52 @@
+import { defineConfig, type Plugin } from 'vite'
+
+/**
+ * What the page is allowed to do. The camera's pictures cannot leave because
+ * there is no address, other than the page's own files, that it may talk to.
+ */
+export const POLICY = [
+  "default-src 'none'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "worker-src 'self'",
+  "connect-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' blob:",
+  "font-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ')
+const HEADERS = {
+  'Content-Security-Policy': `${POLICY}; frame-ancestors 'none'`,
+  'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+}
+
+/**
+ * Written twice on purpose. A worker obeys the headers it was served with and
+ * not the policy of its page, so the host must send them: `_headers` says so to
+ * Cloudflare Pages and Netlify. The tag in the page covers hosts that ignore it.
+ */
+const policy = (): Plugin => ({
+  name: 'policy',
+  apply: 'build',
+  transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: POLICY }, injectTo: 'head-prepend' }],
+  generateBundle() {
+    const source = `/*\n${Object.entries(HEADERS).map(([k, v]) => `  ${k}: ${v}`).join('\n')}\n\n/samples/*\n  Cache-Control: public, max-age=604800\n`
+    this.emitFile({ type: 'asset', fileName: '_headers', source })
+  },
+})
+
+/** Link previews need a full address, known only when it is published: SITE=https://… npm run build */
+const preview = (): Plugin => ({
+  name: 'preview',
+  transformIndexHtml: (html) => html.replaceAll('%SITE%', process.env.SITE ?? '.'),
+})
+
+export default defineConfig({
+  base: './',
+  build: { target: 'es2023', assetsInlineLimit: 0, modulePreload: { polyfill: false } },
+  worker: { format: 'es' },
+  plugins: [policy(), preview()],
+  preview: { headers: HEADERS },
+})

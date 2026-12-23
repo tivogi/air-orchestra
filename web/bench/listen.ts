@@ -1,6 +1,6 @@
 import { Maestro } from '../src/gestures/maestro.ts'
 import { VISITOR, type PodiumOptions } from '../src/gestures/podium.ts'
-import type { Performance } from './conducting.ts'
+import type { Performance } from '../src/ghost/conducting.ts'
 
 export interface Heard {
   /** When each beat of the score sounded. */

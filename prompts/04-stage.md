@@ -1,6 +1,6 @@
 # 04. The stage
 
-**Read first:** `docs/DESIGN.md`, `design/tokens.css`, `design/key-screen.html` (approved: it is the reference), and the engine of stage 03.
+**Read first:** `docs/DESIGN.md`, `design/tokens.css`, `design/key-screen.html` (the sketch to follow), and the engine of stage 03.
 
 **Build:**
 

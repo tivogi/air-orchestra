@@ -34,7 +34,7 @@ export interface Slice { from: number; to: number; start: number; end: number }
 const BRINK = 0.02
 
 export class Podium {
-  private readonly options: PodiumOptions
+  private options: PodiumOptions
   private readonly clock: BeatClock
   /** Share of a stroke spent going up. Each person has their own. */
   private lift = 0.5
@@ -43,6 +43,7 @@ export class Podium {
   private promised = 0
   private soundedAt = -Infinity
   private upbeat: { from: number } | null = null
+  private tappedAt: number | null = null
   private position = -BRINK
   private decided = 0
   private lostAt: number | null = null
@@ -51,6 +52,11 @@ export class Podium {
   constructor(options: PodiumOptions = VISITOR, tempo: TempoOptions = TEMPO) {
     this.options = options
     this.clock = new BeatClock(0.6, tempo)
+  }
+
+  /** The path from the hand to the ear was measured again. */
+  tune(options: Partial<PodiumOptions>): void {
+    this.options = { ...this.options, ...options }
   }
 
   get period(): number {
@@ -70,10 +76,28 @@ export class Podium {
     this.land(event.ictus)
   }
 
+  /**
+   * A beat given with a key instead of a hand. The first one is the upbeat:
+   * two are needed before anything sounds, because one says nothing about tempo.
+   */
+  tap(time: number): void {
+    if (this.mood === 'waiting' || this.mood === 'silent') {
+      this.mood = 'preparing'
+      this.tappedAt = time
+      return
+    }
+    if (this.mood === 'preparing' && this.tappedAt !== null) this.clock.start(time, this.sane(time - this.tappedAt))
+    else this.clock.hear(time)
+    this.tappedAt = null
+    this.lastIctus = time
+    this.promise = time
+    this.promised = this.nextBeat()
+  }
+
   /** The hand cut the sound. The next upbeat starts again from this place. */
   cut(): void {
     this.mood = 'silent'
-    this.promise = this.upbeat = null
+    this.promise = this.upbeat = this.tappedAt = null
     this.position = Math.ceil(this.position) - BRINK
   }
 

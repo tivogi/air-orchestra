@@ -32,4 +32,23 @@ describe('each hand stays itself', () => {
     for (let i = 0; i < 10; i++) keeper.next(i / 30, [hand(0.7, 0.5, 'right')])
     expect(keeper.next(10 / 30, [hand(0.7, 0.52, 'left', 0.6)]).baton).not.toBeNull()
   })
+
+  it('gives the baton to whoever starts with the other hand', () => {
+    const keeper = new HandKeeper('right')
+    const at = (time: number) => keeper.next(time, [hand(0.3, 0.5, 'left')])
+    expect(at(0).baton).toBeNull()
+    at(0.3)
+    expect(at(0.45).baton!.x).toBeCloseTo(0.3, 1)
+    // The right hand arrives later and is the free one.
+    const both = keeper.next(0.5, [hand(0.7, 0.5, 'right'), hand(0.3, 0.5, 'left')])
+    expect(both.baton!.x).toBeCloseTo(0.3, 1)
+    expect(keeper.side).toBe('left')
+  })
+
+  it('does not let the free hand conduct when the baton leaves the picture for a moment', () => {
+    const keeper = new HandKeeper('right')
+    keeper.next(0, [hand(0.7, 0.5, 'right'), hand(0.3, 0.5, 'left')])
+    for (let t = 0.1; t < 2.3; t += 0.1) expect(keeper.next(t, [hand(0.3, 0.5, 'left')]).baton).toBeNull()
+    expect(keeper.next(2.4, [hand(0.72, 0.5, 'right'), hand(0.3, 0.5, 'left')]).baton!.x).toBeCloseTo(0.72, 1)
+  })
 })

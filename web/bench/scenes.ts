@@ -1,5 +1,5 @@
-import type { Part } from './conducting.ts'
-import type { Random } from './random.ts'
+import type { Part } from '../src/ghost/conducting.ts'
+import type { Random } from '../src/ghost/random.ts'
 
 const many = (n: number, make: (i: number) => number) => Array.from({ length: n }, (_, i) => make(i))
 const start: Part = { do: 'rest', seconds: 1.5 }

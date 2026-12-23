@@ -2,77 +2,88 @@
 
 ## Goal
 
-Make someone feel, in twenty seconds and without instructions, that their hands move an orchestra. The hard part is not detecting hands: it is that the answer arrives soon and is steady.
+Make somebody feel, in twenty seconds and without instructions, that their hands move an orchestra. The hard part is not finding hands. It is that the answer arrives on time, and that the orchestra stops when the hand stops.
 
-Out of scope: composing, recording video, several conductors, a phone app.
+Out of scope: composing, recording video, several conductors, beating patterns for each metre.
 
 ## Shape
 
 ```mermaid
 flowchart LR
-  camera[Camera] --> hands[Hand points<br/>MediaPipe in the browser]
-  mouse[Mouse, finger or keyboard] --> smooth
-  hands --> smooth[Smoothing]
-  smooth --> gestures[Gestures<br/>state machine]
-  gestures --> events[Musical events]
-  events --> audio[Audio engine]
-  events --> scene[Staff and instruments]
-  score[(Score)] --> audio
-  score --> scene
+  camera[Camera] --> worker[hands.worker<br/>MediaPipe]
+  worker --> keeper[HandKeeper<br/>which hand is which]
+  pointer[Mouse, finger, keys] --> maestro
+  keeper --> maestro
+  subgraph maestro[Maestro]
+    stroke[Stroke<br/>where and when it lands] --> podium[Podium<br/>promises and holds]
+    size[Dynamics<br/>size of the stroke]
+    shape[Hand shape<br/>fist and entries]
+  end
+  maestro --> concert[Concert]
+  stand[Stand<br/>who plays what] --> concert
+  concert --> band[Band and Orchestra<br/>audio clock]
+  concert --> scene[Scene<br/>staff, gloves, instruments]
 ```
-
-There is no server. Everything happens in one page.
-
-## Parts
 
 | Part | Does | Does not |
 |---|---|---|
-| `input/` | Delivers points with their time, from camera or pointer | Interpret |
-| `smoothing/` | Removes tremor without adding much delay | Hide a lost hand |
-| `gestures/` | Turns points into events | Know about sound or drawing |
-| `score/` | Notes, sections and dynamics as data | Play |
-| `audio/` | Plays in time and applies volume and tempo | Read the camera |
-| `scene/` | Draws the lines, notes and instruments | Decide anything |
+| `input/` | Gives points with the time of the light, from the camera or a pointer | Interpret them |
+| `gestures/` | Turns points into slices of music and a few events | Know about sound or drawing |
+| `score/` | Knows the notes and who is awake | Keep time |
+| `audio/` | Plays each note at a moment of the sound card | Read the camera |
+| `concert.ts` | One performance, from the upbeat to the applause | Know that there is a page |
+| `stage/` | Draws | Decide anything |
 
-Events are few and typed: `beat`, `volume`, `enter(section)`, `leave(section)`, `cut`, `hand_lost`.
+Everything between a list of points and a list of notes is plain functions and classes without a browser. That is why the evaluation can run thousands of performances in a few seconds, with the same code that the page uses.
 
-## Gestures
+## A beat, step by step
 
-- **Baton hand.** The height sets the volume. The lowest point of each stroke is a beat, and the time between beats sets the tempo, within limits.
-- **Other hand.** Resting on a section wakes it. Closing the fist cuts the sound.
-- **Changing state needs evidence.** Each gesture has a threshold to enter and a different one to leave, plus a minimum time. Without that, trembling at the edge would switch it on and off.
-- **Losing the hand is an event.** The music continues at the same volume for two seconds and then fades.
+1. The hand starts to fall. A filter that adapts to the noise of this camera estimates its speed ([One Euro](https://gery.casiez.net/1euro/) for the drawing, a short polynomial for the stroke).
+2. The time of the landing is estimated from the fall, and from the last beats when the fall is not clear yet. It is corrected with every picture.
+3. The music advances in slices that end, at most, at the promised landing. Each slice is scheduled 60 to 240 ms before it is heard, depending on the measured delay of this computer.
+4. The hand lands. If it was early or late, the next slices absorb the difference.
+5. If the hand never falls, there is no landing, no slice and no note. The chord that was sounding is held, because its notes have no end until a slice gives them one.
 
 ## Delay
 
-The time between the hand and the answer decides whether it feels like conducting. It is measured in parts: camera, detection, smoothing, audio. A hidden panel shows it live. The goal is under 120 ms in total on a normal computer. It is a goal, not a result: nothing has been measured with a camera yet.
+| Part | How it is known |
+|---|---|
+| Camera to answer | Capture time of each picture against the moment its points arrive |
+| Page to sound card | `AudioContext.getOutputTimestamp`, followed continuously |
+| Intended lead | 50 ms for visitors, 150 ms with `?lead=conductor` |
 
-Notes are scheduled slightly ahead with the audio clock. Volume and entries apply at once, tempo on the next beat, as in a real orchestra.
+Press D to see them. The delay is not hidden: it is subtracted, because the landing is known before it happens. In simulation, up to 200 ms of delay leaves the count of beats intact.
 
 ## What can go wrong
 
 | Failure | Response |
 |---|---|
-| Permission denied or no camera | Pointer mode, with the same music, without insisting |
-| Little light | The hand trembles in the data; after a few seconds it suggests more light |
-| A slow computer | Fewer detections per second, the drawing stays fluid |
-| The tab is hidden | The sound fades and the camera is released |
-| The detector does not run in a worker | Runs in the main thread with a limit of frames (ADR 0002) |
+| No camera, no permission, camera in use | Says which one it was, and offers the mouse and the keyboard with the same music |
+| The person starts with the "wrong" hand | After 0.4 seconds, that hand takes the baton |
+| The detector swaps the names of the hands | Where each hand was weighs more than its name |
+| The hand leaves the picture | The chord is held, a message says so, and after five seconds it fades |
+| The GPU is not available | The detector runs on the processor |
+| The tab is hidden | Pause: the sound stops and the camera light goes off |
+| A sample does not arrive | The performance does not start, and the button can be pressed again |
 
-## Security and privacy
+## Privacy
 
-The page has a content policy that forbids connections outside its own files, so sending video is impossible and not only promised. The hand model is served from the project. There is no analytics.
+The page's policy allows connections only to its own files. A worker obeys the headers it was served with and not the policy of its page, so the policy is sent as a header too, from the `_headers` file. If you host this somewhere that ignores that file, configure the header. `npm run e2e` checks that requests, images and sockets to other sites fail, and that a whole performance asks nothing from anybody else.
+
+There are no analytics. The only thing stored is the language.
 
 ## Tests
 
-- **Gestures** with recorded sequences of points: clean, trembling, fast, with a lost hand, and left-handed.
-- **Score:** each voice adds up to the same length, and the notes on the staff match those that sound.
-- **Timing** with a fake clock: nothing repeats or is skipped after a pause.
-- **Privacy:** a test loads the page, uses it, and fails if there is any outside request.
+- **Gestures:** simulated conductors, trembling, lost pictures, swapped hands, left-handed people, resting hands.
+- **Score:** each voice lasts the same, the notes of the staff are the ones that sound, and no part starts in the middle of a phrase.
+- **Concert:** holds, entries, cuts, the ending and the applause, with a silent orchestra that writes down what it is asked to play.
+- **Staff:** the lines never cross, and they settle.
+- **Browser:** a whole performance with the keyboard, the mouse and a filmed hand; five screen sizes; privacy.
+- **Training:** the shape of the hand does not depend on the position, and people seen in training are taken out of the test.
 
 ## Known limits
 
-- It needs decent light and a fairly plain background.
-- Fast crossings of hands are confused.
-- Bluetooth headphones add a delay that the page cannot remove.
-- The current screen uses a pointer and a simple synthesiser. The camera and the samples come in later stages.
+- It hears beats, not bars.
+- Hands that cross quickly can be confused.
+- Browsers without `requestVideoFrameCallback` cannot use the camera, and are offered the other ways.
+- Tested by hand in Chromium. Firefox and Safari were not tested.

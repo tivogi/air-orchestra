@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { VISITOR, type PodiumOptions } from '../src/gestures/podium.ts'
-import type { Performance } from './conducting.ts'
+import type { Performance } from '../src/ghost/conducting.ts'
 import { listen, react, runOn } from './listen.ts'
 import { quantile, share } from './score.ts'
 

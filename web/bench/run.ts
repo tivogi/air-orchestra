@@ -6,7 +6,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { CONDUCTOR, VISITOR } from '../src/gestures/podium.ts'
-import { perform, type Performance, type Webcam } from './conducting.ts'
+import { perform, type Performance, type Webcam } from '../src/ghost/conducting.ts'
 import { listen, react, runOn } from './listen.ts'
 import { CLOSED, PRACTICE, followReal, realRuns } from './real.ts'
 import { RESTING, SCENES } from './scenes.ts'
