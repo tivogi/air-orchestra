@@ -27,6 +27,19 @@ def shape(points: np.ndarray) -> np.ndarray:
 
 def curl(points: np.ndarray) -> np.ndarray:
     """The usual rule: fingertips near the wrist, compared with the palm, mean a fist."""
+    return -np.mean(reach(points), axis=0)
+
+
+def least_folded(points: np.ndarray, wide: float) -> np.ndarray:
+    """A better rule: it is a fist only if every finger is folded, so the longest one decides.
+
+    `wide` is the width of the picture over its height. The points come as shares
+    of each side, and the data does not say the proportions of its pictures.
+    """
+    return -np.max(reach(points * [wide, 1.0]), axis=0)
+
+
+def reach(points: np.ndarray) -> list[np.ndarray]:
+    """How far each fingertip is from the wrist, in palms."""
     palm = np.linalg.norm(points[:, 9] - points[:, WRIST], axis=1) + 1e-9
-    tips = [np.linalg.norm(points[:, t] - points[:, WRIST], axis=1) / palm for t in (8, 12, 16, 20)]
-    return -np.mean(tips, axis=0)
+    return [np.linalg.norm(points[:, t] - points[:, WRIST], axis=1) / palm for t in (8, 12, 16, 20)]

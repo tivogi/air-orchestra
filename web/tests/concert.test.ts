@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { perform, type Part } from '../src/ghost/conducting.ts'
 import { Band } from '../src/audio/band.ts'
 import { Concert, type Hall, type View } from '../src/concert.ts'
+import { VISITOR } from '../src/gestures/podium.ts'
 import { ODE, SECTIONS } from '../src/score/score.ts'
 
 /** An orchestra that only writes down what it was asked. */
 class Paper implements Hall {
+  readonly attack = 0.05
   notes: { section: string; instrument: string; midi: number; from: number; to: number | null }[] = []
   levels: number[] = []
   fronts: (string | null)[] = []
@@ -71,11 +73,13 @@ describe('a whole performance', () => {
 
 describe('what the hands decide', () => {
   it('holds the chord while the hand is still', () => {
-    const { paper, p } = play([rest(1), beats(9), rest(5), beats(4)])
+    const { paper, concert, p } = play([rest(1), beats(9), rest(5), beats(4)])
     const hold = p.holds.at(-1)!
     const during = paper.notes.filter((n) => n.from < hold.from + 0.2 && n.to! > hold.to)
     expect(during.length).toBeGreaterThan(0)
     expect(paper.notes.filter((n) => n.from > hold.from + 0.3 && n.from < hold.to)).toEqual([])
+    // The poster puts the sign over the note that was held, and not over the next one.
+    expect(concert.journey.holds.map((h) => h.beat)).toEqual([8])
   })
 
   it('brings a section in when it is called, and forward if it was already playing', () => {
@@ -113,6 +117,65 @@ describe('what the hands decide', () => {
     }
     expect(Math.round(view!.beat)).toBe(13)
     expect(view!.mood).toBe('holding')
+  })
+})
+
+describe('people do other things with their hands', () => {
+  const p = perform(11, () => [rest(1), beats(30)])
+  const follow = (frame: (f: (typeof p.frames)[number]) => Parameters<Concert['step']>[0], manner = VISITOR) => {
+    const concert = new Concert(new Paper(), (t) => t, () => null, manner)
+    const views = p.frames.map((f) => concert.step(frame(f)))
+    return { views, at: (time: number) => views[p.frames.findIndex((f) => f.time >= time)]! }
+  }
+  const baton = (f: { x: number; y: number }) => ({ x: f.x, y: f.y, fist: 0 })
+
+  it('go to press something, and the orchestra goes on at the same tempo and volume', () => {
+    const from = p.strokes[12]!.to + 0.1
+    // Down to a button, two seconds there, and back.
+    const { views, at } = follow((f) => {
+      const away = f.time > from && f.time < from + 2.4
+      return { time: f.time, baton: away ? { x: 0.5, y: 0.9, fist: 0 } : baton(f), other: null, away }
+    }, { ...VISITOR, coast: 4 })
+    expect(views.some((v) => v.mood === 'holding' && v.beat < 25)).toBe(false)
+    expect(Math.abs(at(from + 2.3).beat - at(from).beat - 2.3 / 0.6)).toBeLessThan(1.1)
+    expect(Math.abs(at(from + 2.3).level - at(from).level)).toBeLessThan(0.02)
+    expect(Math.abs(at(p.strokes[26]!.to + 0.4).level - at(from).level)).toBeLessThan(0.12)
+  })
+
+  it('go away for good, and the orchestra ends the chord', () => {
+    const from = p.strokes[12]!.to + 0.1
+    const { at } = follow((f) => ({ time: f.time, baton: f.time > from ? null : baton(f), other: null }))
+    expect(at(from + 1).mood).toBe('playing')
+    expect(at(from + 5.5).mood).toBe('silent')
+  })
+
+  it('change to the keyboard in the middle, and nobody is cut', () => {
+    const concert = new Concert(new Paper(), (t) => t)
+    let view: View | null = null
+    let next = p.strokes[12]!.to
+    for (const f of p.frames) {
+      const keyed = f.time > p.strokes[12]!.to - 0.01
+      if (keyed && f.time >= next) { concert.tap(f.time); next += 0.6 }
+      view = concert.step({ time: f.time, baton: keyed ? null : baton(f), other: null })
+      expect(view.mood).not.toBe('silent')
+    }
+    expect(view!.beat).toBeGreaterThan(26)
+  })
+})
+
+describe('in two, as Beethoven wrote it', () => {
+  const paper = new Paper()
+  const concert = new Concert(paper, (t) => t, () => null, VISITOR, 2)
+  const p = perform(5, () => [rest(1), beats(96, 80), rest(4)])
+  const views = p.frames.map((f) => concert.step({ time: f.time, baton: { x: f.x, y: f.y, fist: 0 }, other: null }))
+
+  it('plays two quarter notes for each stroke, and the whole piece in half the strokes', () => {
+    const middle = views[Math.floor(views.length / 2)]!
+    expect(60 / middle.period).toBeGreaterThan(150)
+    expect(60 / middle.period).toBeLessThan(170)
+    expect(paper.notes).toHaveLength(ODE.sections.flatMap((s) => s.instruments).reduce((sum, i) => sum + i.written.length, 0))
+    expect(views.at(-1)!.act).toBe('applause')
+    expect(concert.journey.moments[5]!.beat - concert.journey.moments[4]!.beat).toBe(2)
   })
 })
 

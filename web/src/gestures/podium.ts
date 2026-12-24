@@ -12,18 +12,36 @@ import { BeatClock, TEMPO, type TempoOptions } from './tempo.ts'
 export interface PodiumOptions {
   /** Sound is decided this many seconds before it is heard. */
   ahead: number
-  /**
-   * People move before the sound they want: about 50 ms when they never
-   * conducted and 150 ms when they do it for a living (Lee, Wolf and Borchers,
-   * CHI 2005). Playing exactly on the gesture would feel rushed.
-   */
+  /** The beat sounds this many seconds after the hand lands. */
   lead: number
-  /** Seconds the music goes on by itself when the camera loses the hand. */
+  /** Seconds the music goes on by itself when the hand is out of sight. */
   coast: number
 }
 
-export const VISITOR: PodiumOptions = { ahead: 0.08, lead: 0.05, coast: 2 }
-export const CONDUCTOR: PodiumOptions = { ahead: 0.08, lead: 0.15, coast: 2 }
+/** How somebody moves with respect to the sound they want. */
+export interface Manner {
+  /** Seconds between the landing of the hand and the sound this person expects. */
+  expects: number
+  /** The beat is decided this long before the landing. Below zero, only once the hand has been seen to land. */
+  early: number
+  coast: number
+}
+
+/**
+ * People move before the sound they want: about 50 ms when they never conducted
+ * and 150 ms when they do it for a living (Lee, Wolf and Borchers, CHI 2005).
+ * Those 100 ms are enough to wait and see where a trained hand lands, and its
+ * strokes are too subtle to be foreseen.
+ */
+export const VISITOR: Manner = { expects: 0.05, early: 0.05, coast: 2 }
+export const CONDUCTOR: Manner = { expects: 0.15, early: -0.05, coast: 2 }
+
+/** What a computer with a webcam usually needs from a movement to the sound that was prepared for it. */
+export const WEBCAM = 0.16
+
+export function timing(manner: Manner, ahead = WEBCAM): PodiumOptions {
+  return { ahead, lead: Math.max(manner.expects, ahead - manner.early), coast: manner.coast }
+}
 
 export type Mood = 'waiting' | 'preparing' | 'playing' | 'holding' | 'silent'
 
@@ -32,6 +50,19 @@ export interface Slice { from: number; to: number; start: number; end: number }
 
 /** Just short of a beat: where the music waits. */
 const BRINK = 0.02
+/** Smallest rise that starts the music, as a share of the picture. Scratching an ear is not an upbeat. */
+const FIRST = 0.05
+/** Nobody takes longer than this to give an upbeat, in seconds. */
+const SLOWEST = 2.5
+/** Share of the usual stroke that ends a hold. Hands also move, a little, while they sustain a chord. */
+const CLEAR = 1 / 3
+/**
+ * How much to believe a landing that is only foreseen. Up to `near` of a beat
+ * from the clock, the clock is right; further than that, the hand has changed
+ * its mind. `sure` makes that easier as the fall goes on, and `least` is what
+ * the hand always counts for.
+ */
+export const TRUST = { near: 0.2, sure: 0.08, soft: 0.04, least: 0.2, early: 0.1 }
 
 export class Podium {
   private options: PodiumOptions
@@ -47,9 +78,12 @@ export class Podium {
   private position = -BRINK
   private decided = 0
   private lostAt: number | null = null
+  private backAt: number | null = null
+  /** Size of the strokes this person is making. */
+  private usual = 0
   mood: Mood = 'waiting'
 
-  constructor(options: PodiumOptions = VISITOR, tempo: TempoOptions = TEMPO) {
+  constructor(options: PodiumOptions = timing(VISITOR), tempo: TempoOptions = TEMPO) {
     this.options = options
     this.clock = new BeatClock(0.6, tempo)
   }
@@ -72,8 +106,8 @@ export class Podium {
       if (this.mood === 'waiting' || this.mood === 'silent') this.mood = 'preparing'
       return
     }
-    if (event.type === 'fall') return this.fall(event.from, event.top)
-    this.land(event.ictus)
+    if (event.type === 'fall') return this.fall(event.from, event.top, event.rise)
+    this.land(event)
   }
 
   /**
@@ -101,14 +135,19 @@ export class Podium {
     this.position = Math.ceil(this.position) - BRINK
   }
 
-  /** The camera sees the hand, or not. */
+  /** The hand is there to be followed, or not. When it comes back it gets one beat to fall. */
   seen(time: number, visible: boolean): void {
-    if (visible) this.lostAt = null
-    else this.lostAt ??= time
+    if (!visible) {
+      this.lostAt ??= time
+      this.backAt = null
+    } else if (this.lostAt !== null) {
+      this.backAt ??= time
+      if (time - this.backAt > 1.2 * this.period) this.lostAt = this.backAt = null
+    }
   }
 
-  /** Decides the sound until `now + ahead`. `travel` is how much the hand is moving, 0 if it rests. */
-  advance(now: number, travel: number): Slice[] {
+  /** Decides the sound until `now + ahead`. */
+  advance(now: number): Slice[] {
     const horizon = now + this.options.ahead
     const slices: Slice[] = []
     if (this.decided < now - 0.5) this.decided = now // the page was asleep
@@ -118,7 +157,7 @@ export class Podium {
     }
     while (this.decided < horizon - 1e-6) {
       const next = Math.floor(this.position + BRINK / 2) + 1
-      const at = this.when(next, now, travel)
+      const at = this.when(next, now)
       if (at !== null && at <= horizon) {
         const end = Math.max(at, this.decided, this.decided + ((next - this.position) * this.period) / 3)
         slices.push({ from: this.position, to: next, start: this.decided, end })
@@ -144,13 +183,10 @@ export class Podium {
   }
 
   /** When beat `next` should sound, or null while there is no reason to play it. */
-  private when(next: number, now: number, travel: number): number | null {
+  private when(next: number, now: number): number | null {
     if (this.promise !== null && next >= this.promised) return this.promise + this.options.lead
-    const turn = this.turn()
-    if (this.lostAt !== null) return now - this.lostAt < this.options.coast && this.mood !== 'holding' ? Math.max(turn, this.decided) : null
-    // A moving hand whose fall was not seen gets some patience, and then the benefit of the doubt.
-    if (travel > 0 && this.mood === 'playing' && now > turn + 0.45 * this.period) return this.decided
-    return null
+    const alone = this.lostAt !== null && now - this.lostAt < this.options.coast && this.mood !== 'holding'
+    return alone ? Math.max(this.turn(), this.decided) : null
   }
 
   /** When the next beat would come if nothing changed. */
@@ -158,8 +194,9 @@ export class Podium {
     return Math.max(this.clock.expects(this.clock.last) + this.options.lead, this.soundedAt + this.period)
   }
 
-  private fall(from: number, top: number): void {
+  private fall(from: number, top: number, rise: number): void {
     if (this.mood !== 'playing') {
+      if (this.mood === 'holding' ? rise < CLEAR * this.usual : rise < FIRST || top - from > SLOWEST) return
       // An upbeat: the way up says how long a beat is.
       const period = this.sane((top - from) / this.lift)
       this.upbeat = { from }
@@ -177,9 +214,9 @@ export class Podium {
 
   /** The hand is still in the air and its landing is clearer than a moment ago. */
   foresee(ictus: number, done: number): void {
-    if (this.promise === null || done < 0.35) return
+    if (this.promise === null || done < TRUST.early) return
     if (this.upbeat) {
-      const share = Math.min(0.9, (done - 0.35) * 1.8)
+      const share = Math.min(0.9, (done - TRUST.early) * 1.8)
       this.promise += (ictus - this.promise) * share
       this.clock.start(this.upbeat.from, this.sane(this.promise - this.upbeat.from))
     } else {
@@ -191,23 +228,31 @@ export class Podium {
   private settle(byHand: number, done: number): number {
     const byClock = this.clock.expects(this.clock.last)
     const gap = Math.abs(byHand - byClock) / this.period
-    const changed = 1 / (1 + Math.exp((0.2 - 0.08 * done - gap) / 0.04))
-    return byClock + (byHand - byClock) * Math.max(0.12, changed)
+    const changed = 1 / (1 + Math.exp((TRUST.near - TRUST.sure * done - gap) / TRUST.soft))
+    return byClock + (byHand - byClock) * Math.max(TRUST.least, changed)
   }
 
   private sane(period: number): number {
     return Math.min(1.5, Math.max(0.3, period))
   }
 
-  private land(ictus: number): void {
+  private land({ ictus, size, fell }: StrokeEvent & { type: 'beat' }): void {
+    const clear = this.mood !== 'holding' || size >= CLEAR * this.usual
+    if (clear) this.usual = this.usual ? this.usual + (size - this.usual) * 0.4 : size
     // It landed while the camera was blind, or sooner than foreseen: play it now.
     if (this.promise !== null) this.promise = Math.min(this.promise, ictus)
     // It landed without notice, long after the last note: the fall was missed, not the beat.
-    else if (this.mood === 'playing' || this.mood === 'holding') {
+    else if (this.mood === 'playing' || (this.mood === 'holding' && clear)) {
       if (ictus - this.soundedAt > 0.55 * this.period) {
         this.promise = ictus
         this.promised = this.nextBeat()
       }
+    }
+    // The hand waited up there before falling: the first note is where it lands, and half a beat is what it took.
+    else if (size >= FIRST) {
+      this.clock.start(ictus, this.sane(fell * 2))
+      this.promise = ictus
+      this.promised = this.nextBeat()
     }
     if (this.upbeat) {
       this.clock.start(ictus, ictus - this.upbeat.from)

@@ -1,4 +1,4 @@
-import type { Part } from '../src/ghost/conducting.ts'
+import { film, type Part, type Performance } from '../src/ghost/conducting.ts'
 import type { Random } from '../src/ghost/random.ts'
 
 const many = (n: number, make: (i: number) => number) => Array.from({ length: n }, (_, i) => make(i))
@@ -41,5 +41,34 @@ export const SCENES: Record<string, (random: Random) => Part[]> = {
   },
 }
 
-/** A hand that only rests, wanders and trembles: nothing should sound. */
-export const RESTING = (): Part[] => [{ do: 'rest', seconds: 60 }]
+/** The hand holds a chord and keeps moving a little, as many conductors do. */
+export const SWAYING = (r: Random): Part[] => {
+  const bpm = r.between(64, 126)
+  return [start, { do: 'beats', bpm: many(9, () => bpm) }, { do: 'rest', seconds: 5, sway: 0.03 }, { do: 'beats', bpm: many(6, () => bpm) }]
+}
+
+/** Things people do in front of a camera before they conduct. Nothing should sound. */
+export const IDLE: Record<string, (random: Random) => Performance['frames']> = {
+  resting: (r) => film(r, moving(r, []), 8),
+  waving: (r) => film(r, moving(r, [[1, 0.3, 0], [4.5, 0.3, r.between(0.02, 0.04)], [5.5, 0, 0]]), 8),
+  'scratching their head': (r) => film(r, moving(r, [[1, 0.35, 0], [r.between(3.5, 5), 0.35, r.between(0.015, 0.03)], [6, 0, 0]]), 8),
+  'adjusting their glasses': (r) => film(r, moving(r, [[1, 0.35, 0], [r.between(2, 2.8), 0.35, 0.008], [3.6, 0, 0]]), 8),
+}
+
+/** Goes from height to height, each one reached at its time, trembling a little faster than twice a second on the way. */
+function moving(r: Random, steps: [number, number, number][]): (time: number) => number {
+  const base = r.between(0.2, 0.35)
+  const wander = r.between(0.004, 0.012)
+  const pace = r.between(2, 3.5)
+  return (time) => {
+    let [from, at] = [0.3, 0]
+    for (const [until, height, tremble] of steps) {
+      if (time < until) {
+        const part = Math.min(1, Math.max(0, (time - from) / 0.7))
+        return base + at + (height - at) * part * part * (3 - 2 * part) + (tremble / 2) * Math.sin(2 * Math.PI * pace * time) + wander * Math.sin(time * 0.7)
+      }
+      ;[from, at] = [until, height]
+    }
+    return base + at + wander * Math.sin(time * 0.7)
+  }
+}

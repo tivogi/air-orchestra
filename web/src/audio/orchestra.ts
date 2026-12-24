@@ -1,12 +1,13 @@
 import bankFile from './bank.json' with { type: 'json' }
 import { applause, hall } from './room.ts'
 
-interface Recording { midi: number; layer: 'p' | 'f'; tune: number; loop?: [number, number] }
+/** `speaks` is measured in each recording: seconds until it reaches half of its loudness, when the ear says "now". */
+interface Recording { midi: number; layer: 'p' | 'f'; tune: number; speaks: number; loop?: [number, number] }
 type Bank = Record<string, Recording[]>
 const BANK = bankFile as unknown as Bank
 
-/** Seconds from the start of a recording until the ear says "now". */
-const SPEAKS = 0.045
+/** A note that is asked for too late enters in the middle of its attack, this quickly, so that it is still in time. */
+const SLIDE = 0.006
 /** Loudness of each instrument inside the whole, set by ear against the full score. */
 const MIX: Record<string, number> = {
   violin: 0.62, viola: 0.62, cello: 0.8, bass: 0.95, flute: 0.34, oboe: 0.32, bassoon: 0.5, horn: 0.5, trumpet: 0.36, timpani: 0.85,
@@ -30,6 +31,9 @@ export class Orchestra {
   private readonly out: GainNode
   private readonly stage: GainNode
   private crowd: AudioBuffer | null = null
+  readonly attack = Math.max(...Object.values(BANK).flat().map((r) => r.speaks))
+  /** How late the last notes were asked for, in seconds. Zero is in time. */
+  readonly late: number[] = []
 
   constructor(context: AudioContext, sections: readonly string[]) {
     this.context = context
@@ -84,7 +88,8 @@ export class Orchestra {
   play(section: string, instrument: string, midi: number, time: number): Voice {
     const desk = this.desks.get(section)!
     const ring = instrument === 'timpani'
-    const start = Math.max(this.context.currentTime, time - (ring ? 0 : SPEAKS))
+    const now = this.context.currentTime
+    let begins = now
     const voices = (['p', 'f'] as const).map((layer) => {
       const { recording, buffer } = this.nearest(instrument, midi, layer)
       const source = this.context.createBufferSource()
@@ -94,9 +99,19 @@ export class Orchestra {
         source.loop = true
         ;[source.loopStart, source.loopEnd] = recording.loop
       }
-      const gain = new GainNode(this.context, { gain: MIX[instrument] ?? 0.5 })
+      const loudness = MIX[instrument] ?? 0.5
+      const gain = new GainNode(this.context, { gain: loudness })
       source.connect(gain).connect(layer === 'p' ? desk.soft : desk.loud)
-      source.start(start)
+      const start = time - recording.speaks
+      const late = Math.max(0, now - start)
+      if (late) {
+        gain.gain.setValueAtTime(0, now)
+        gain.gain.linearRampToValueAtTime(loudness, now + SLIDE)
+      }
+      source.start(start + late, Math.min(late, recording.speaks))
+      begins = Math.max(begins, start + late)
+      this.late.push(late)
+      if (this.late.length > 200) this.late.shift()
       return { source, gain }
     })
     let over = false
@@ -104,7 +119,7 @@ export class Orchestra {
       release: (at, seconds = ring ? 0.35 : 0.07) => {
         if (over) return
         over = true
-        const from = Math.max(this.context.currentTime, at, start + 0.03)
+        const from = Math.max(this.context.currentTime, at, begins + 0.03)
         for (const { source, gain } of voices) {
           gain.gain.setTargetAtTime(0, from, seconds)
           source.stop(from + seconds * 7)

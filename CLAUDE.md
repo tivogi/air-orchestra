@@ -14,8 +14,9 @@ Read `docs/ARCHITECTURE.md` before changing gestures or sound, and `docs/DESIGN.
 6. Only scores in the public domain and samples whose licence allows publishing them. Each one is listed in `docs/CREDITS.md`.
 7. The staff has exactly five lines, and the notes on it are the ones that sound.
 8. No motion library: what moves is the sound (the wave of the staff, the notes) or the hand (the gloves). New movement must show sound or answer a hand.
-9. No fall, no note. Nothing sounds past a promise that the hand can still take back (ADR 0005).
-10. Settings are chosen with the practice conductors and people only. The closed ones were opened once. Figures reach the documents through `npm run report`, never by hand.
+9. While the hand can be seen: no fall, no note. Nothing sounds past a promise that the hand can still take back (ADR 0005). Out of sight, the orchestra goes on for two seconds and then waits.
+10. Settings are chosen with the practice conductors and people only. The closed ones were opened twice, and the evaluation says why: do not open them again without saying so there. Figures reach the documents and the page through `npm run report`, never by hand.
+11. Compare with the best simple player, not with a careless one. If it wins, the table says so.
 
 ## Commands
 

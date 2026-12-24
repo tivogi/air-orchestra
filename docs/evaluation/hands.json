@@ -48,6 +48,13 @@
   "roc_auc": 0.95279,
   "pr_auc": 0.1922
  },
+ "best_rule_fist": {
+  "wide": 0.5,
+  "roc_auc": 0.98065,
+  "pr_auc": 0.3876,
+  "caught": 0.001,
+  "false_per_1000": 0.377
+ },
  "shaken": {
   "2%": {
    "roc_auc": 0.99862,

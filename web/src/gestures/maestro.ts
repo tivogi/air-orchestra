@@ -1,7 +1,7 @@
 import { Dynamics } from './dynamics.ts'
 import { FIST_AT } from './hand-shape.ts'
-import { Podium, VISITOR, type Mood, type PodiumOptions, type Slice } from './podium.ts'
-import { STROKE, StrokeReader } from './stroke.ts'
+import { Podium, VISITOR, timing, type Mood, type PodiumOptions, type Slice } from './podium.ts'
+import { StrokeReader } from './stroke.ts'
 import type { Frame, GestureEvent } from './types.ts'
 
 /** Says which section a hand points at, or null. The screen knows where they are. */
@@ -19,7 +19,6 @@ export interface Heard {
   level: number
 }
 
-
 /**
  * From hands to music, one picture at a time. The camera, the mouse and the
  * recorded tests all come through here, so what is measured is what is played.
@@ -31,11 +30,13 @@ export class Maestro {
   private readonly seats: Seats
   private lift: { from: number; top: number } | null = null
   private visible = false
+  /** The hand went to touch something and has not beaten time since. */
+  private wasAway = false
   private fistSince: number | null = null
   private fistDone = false
   private pointing: { section: number; since: number; done: boolean } | null = null
 
-  constructor(seats: Seats = () => null, options: PodiumOptions = VISITOR) {
+  constructor(seats: Seats = () => null, options: PodiumOptions = timing(VISITOR)) {
     this.seats = seats
     this.podium = new Podium(options)
   }
@@ -69,7 +70,7 @@ export class Maestro {
   private mood: Mood = 'waiting'
 
   step(frame: Frame): Heard {
-    const { time, baton, other } = frame
+    const { time, baton, other, away = false } = frame
     const events: GestureEvent[] = []
     const before = this.mood
     if ((baton !== null) !== this.visible) {
@@ -79,12 +80,11 @@ export class Maestro {
       if (baton) this.reader.reset()
       this.visible = baton !== null
     }
-    this.podium.seen(time, baton !== null)
-    if (baton) this.readBaton(time, 1 - baton.y, events)
+    this.podium.seen(time, baton !== null && !away)
+    if (baton) this.readBaton(time, 1 - baton.y, away, events)
     this.readOther(time, other, events)
 
-    const moving = baton !== null && this.reader.travel(0.35) > STROKE.least
-    const slices = this.podium.advance(time, moving ? 1 : 0)
+    const slices = this.podium.advance(time)
     const mood = (this.mood = this.podium.mood)
     if (mood !== before) {
       if (mood === 'preparing') events.push({ type: 'upbeat', time })
@@ -94,17 +94,23 @@ export class Maestro {
     return { slices, events, mood, level: this.dynamics.level(time) }
   }
 
-  private readBaton(time: number, height: number, events: GestureEvent[]): void {
+  private readBaton(time: number, height: number, away: boolean, events: GestureEvent[]): void {
     const event = this.reader.next(time, height)
     if (event) {
       if (event.type === 'fall') this.lift = event
       if (event.type === 'beat') {
         if (this.lift) this.podium.learn(this.lift.from, this.lift.top, event.ictus)
         this.lift = null
-        this.dynamics.stroke(event.size)
+        // The first stroke after touching something started down there: its size says nothing about loud or soft.
+        if (!away && !this.wasAway) this.dynamics.stroke(event.size)
+        this.wasAway = false
         events.push({ type: 'beat', time, ictus: event.ictus, size: event.size })
       }
-      this.podium.stroke(event)
+      if (!away) this.podium.stroke(event)
+    }
+    if (away) {
+      this.wasAway = true
+      return
     }
     const landing = this.reader.landing(time)
     if (landing) this.podium.foresee(landing.ictus, landing.done)

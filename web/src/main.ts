@@ -1,15 +1,18 @@
 import { HeardAt } from './audio/clock.ts'
 import { Orchestra } from './audio/orchestra.ts'
-import { Concert, type View } from './concert.ts'
+import { Concert, type Journey, type View } from './concert.ts'
 import { CONDUCTOR, VISITOR } from './gestures/podium.ts'
 import type { Frame } from './gestures/types.ts'
 import { Ghost } from './ghost/ghost.ts'
 import { HandKeeper } from './input/assign.ts'
 import { Camera, type Sight } from './input/camera.ts'
+import { Pointer, type Under } from './input/pointer.ts'
+import { Lessons, type By } from './lessons.ts'
 import { SECTIONS } from './score/score.ts'
 import { SIGN, tempoWord } from './stage/notation.ts'
 import { poster } from './stage/poster.ts'
 import { Scene } from './stage/scene.ts'
+import figures from './figures.json' with { type: 'json' }
 import { WORDS, type Language, type Word } from './words.ts'
 
 type Way = 'camera' | 'pointer' | 'ghost'
@@ -18,17 +21,22 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const query = new URLSearchParams(location.search)
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const touch = matchMedia('(pointer: coarse)').matches
+/** Seconds the orchestra goes on alone while a mouse or a finger is busy with something else. */
+const BUSY = 4
 
 /** The page's own clock stops during a pause, so nobody has to know that there was one. */
-let away = 0
+let skipped = 0
 let pausedAt: number | null = null
-const seconds = () => (pausedAt ?? performance.now() / 1000) - away
+const seconds = () => (pausedAt ?? performance.now() / 1000) - skipped
 
 let language: Language = (query.get('l') as Language) || (localStorage.getItem('language') as Language) || (navigator.language.startsWith('es') ? 'es' : 'en')
-if (!(language in WORDS)) language = 'en'
-const word = (key: Word) => WORDS[language][key]
+if (!Object.hasOwn(WORDS, language)) language = 'en'
+/** Figures in the words come from the evaluation (npm run report), never typed here. */
+const word = (key: Word) => WORDS[language][key].replace(/\{(\w+)\}/g, (_, name: string) => figures[name as keyof typeof figures].toLocaleString(language))
 
 const scene = new Scene($<HTMLCanvasElement>('hall'), calm)
+const pointer = new Pointer(touch)
+let lessons = new Lessons()
 let context: AudioContext | null = null
 let orchestra: Orchestra | null = null
 let arrival: Promise<void> | null = null
@@ -39,10 +47,12 @@ let ghost: { conductor: Ghost; since: number } | null = null
 let keeper = new HandKeeper()
 let view: View | null = null
 let way: Way = 'pointer'
+/** The space bar is the baton. */
+let keyed = false
 let paused = false
 let silent = false
+let ended: { journey: Journey; watched: boolean } | null = null
 let hands: Pick<Frame, 'baton' | 'other'> = { baton: null, other: null }
-const pointer = { x: 0.7, y: 0.45, seen: false }
 
 /* ---------- words ---------- */
 
@@ -53,17 +63,35 @@ function speak(): void {
   $('pointer').textContent = word(touch ? 'finger' : 'mouse')
   $('stage').setAttribute('aria-label', word('stage'))
   buttons.forEach((b, i) => (b.textContent = word(SECTIONS[i]!)))
-  room()
+  if (news) $('news').textContent = word(news)
+  if (ended) souvenir()
+  measure()
 }
 
 const buttons = SECTIONS.map((_, i) => {
   const b = document.createElement('button')
   b.setAttribute('aria-pressed', 'false')
-  b.onclick = () => concert?.toggle(i, seconds())
+  // A stroke that started and ended over a section was a stroke.
+  b.onclick = () => { if (!pointer.dragged) call(i) }
   return b
 })
 
+function call(section: number): void {
+  if (!concert || paused) return
+  concert.toggle(section, seconds())
+  lessons.learn('call')
+}
+
 function measure(): void {
+  // Somebody who doubles the letters, or a very small screen, gets a first screen that scrolls.
+  const letter = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16
+  document.body.classList.toggle('large', letter > 1.3)
+  document.body.classList.remove('flows')
+  if (document.body.dataset.act === 'lobby') {
+    const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+    const crowded = box('.lead').height > 0 && (box('.lead').bottom > box('.podium').top - 8 || (box('.lead').top < box('h1').bottom && box('.lead').left < box('h1').right))
+    document.body.classList.toggle('flows', crowded || box('h1').bottom > box('.podium').top)
+  }
   scene.resize()
   const { W, height, tall, stands } = scene.layout
   // The keyboard goes through the sections from left to right.
@@ -83,34 +111,25 @@ function room(): void {
   scene.leaveRoom(document.querySelector('.lead')!.getBoundingClientRect().bottom, document.querySelector('.podium')!.getBoundingClientRect().top)
 }
 
-/* ---------- lessons: one at a time, and each goes away once it is learnt ---------- */
-
-const lessons = { bigger: false, still: false, call: false, fist: false }
-let told: { word: Word; until: number } | null = null
-let direction: Word | null = null
-
-function lesson(now: number, v: View): Word | null {
-  if (v.act !== 'playing') return null
-  if (way === 'camera' && !hands.baton && now - lastHand > 1.2) return lastHand ? 'lost' : 'dark'
-  if (v.mood === 'waiting' || v.mood === 'preparing') return way === 'camera' ? 'startCamera' : touch ? 'startFinger' : 'startMouse'
-  if (v.mood === 'silent') return 'silent'
-  if (v.mood === 'holding') {
-    lessons.still = true
-    return 'holding'
-  }
-  if (way === 'ghost') return null
-  if (told && now < told.until) return told.word
-  told = null
-  const tell = (key: keyof typeof lessons, w: Word, from: number) => {
-    if (lessons[key] || v.beat < from) return false
-    lessons[key] = true
-    told = { word: w, until: now + 5 }
-    return true
-  }
-  if (tell('bigger', 'bigger', 5) || tell('still', 'still', 17) || tell('call', way === 'camera' ? 'callCamera' : 'callMouse', 30) || (way === 'camera' && tell('fist', 'fist', 64))) return told!.word
-  return null
+let news: Word | null = null
+/** What is happening, next to the button that started it. */
+function tell(w: Word | null): void {
+  news = w
+  $('news').textContent = w ? word(w) : ''
+  measure()
 }
 
+/** The first way offered is the one that works here. */
+function offer(first: 'camera' | 'pointer'): void {
+  for (const id of ['camera', 'pointer'] as const) {
+    $(id).classList.toggle('go', id === first)
+    $(id).classList.toggle('way', id !== first)
+  }
+}
+
+const by = (): By => (way === 'camera' ? 'camera' : keyed ? 'keys' : touch ? 'finger' : 'mouse')
+
+let direction: Word | null = null
 function say(w: Word | null): void {
   if (w === direction) return
   direction = w
@@ -118,15 +137,17 @@ function say(w: Word | null): void {
 }
 
 let tempoAt = 0
-function showTempo(now: number, v: View): void {
+function showTempo(now: number, v: View | null): void {
   if (now - tempoAt < 0.4) return
   tempoAt = now
-  const bpm = Math.round(60 / v.period)
-  const started = v.mood !== 'waiting' && v.mood !== 'preparing'
-  $('tempo').innerHTML = started ? `${tempoWord(bpm)} <i>${SIGN.quarter}</i> = ${bpm}` : 'Allegro assai'
+  const started = v && v.mood !== 'waiting' && v.mood !== 'preparing'
+  const bpm = started ? 60 / v.period : 160
+  const pulse = started ? v.pulse : 2
+  // Until somebody gives a tempo, the one that Beethoven wrote.
+  $('tempo').innerHTML = `${started ? tempoWord(bpm) : 'Allegro assai'} <i>${pulse === 2 ? SIGN.metronomeHalf : SIGN.quarter}</i> = ${Math.round(bpm / pulse)}`
 }
 
-/* ---------- the four ways in ---------- */
+/* ---------- the three ways in ---------- */
 
 function sound(): Promise<void> {
   if (!context) {
@@ -144,99 +165,116 @@ function sound(): Promise<void> {
   })
 }
 
-const note = (w: Word) => {
-  $('note').dataset.w = w
-  $('note').textContent = word(w)
-}
-
-async function enter(by: Way): Promise<void> {
+async function enter(chosen: Way, withKeys: boolean): Promise<void> {
   const ways = document.querySelectorAll<HTMLButtonElement>('.ways button')
   ways.forEach((b) => (b.disabled = true))
-  way = by
+  way = chosen
+  keyed = withKeys && way === 'pointer'
+  const failed = (trouble: Word) => {
+    scene.ready = 1
+    camera?.close()
+    camera = null
+    if (way === 'camera') offer('pointer')
+    act('lobby')
+    tell(trouble)
+    ways.forEach((b) => (b.disabled = false))
+    back()
+  }
   try {
-    note(by === 'camera' ? 'asking' : 'loading')
+    tell(way === 'camera' ? 'asking' : 'loading')
     const music = sound()
-    if (by === 'camera') {
+    if (way === 'camera') {
       music.catch(() => {})
       camera = new Camera(see)
       const trouble = await camera.open()
       if (trouble) {
         camera = null
-        scene.ready = 1
-        note(trouble)
-        return
+        return failed(trouble)
       }
-      note('loading')
+      tell('loading')
     }
     await music
+    tell(null)
     begin()
   } catch {
-    camera?.close()
-    camera = null
-    note('offline')
-  } finally {
-    ways.forEach((b) => (b.disabled = false))
+    failed('offline')
   }
+  ways.forEach((b) => (b.disabled = false))
 }
 
+/** The keyboard goes back to the button it came from. */
+const back = () => $(way === 'ghost' ? 'watch' : way).focus({ preventScroll: true })
+
 function begin(): void {
-  const lead = query.get('lead') === 'conductor' ? CONDUCTOR : VISITOR
-  const left = $<HTMLInputElement>('lefty').checked
-  keeper = new HandKeeper(left ? 'left' : 'right')
-  concert = new Concert(orchestra!, (time) => heardAt!.at(time + away), (x, y) => scene.sectionAt(x, y), lead)
+  const behind = $<HTMLInputElement>('behind').checked
+  const manner = { ...(behind ? CONDUCTOR : VISITOR), ...(way === 'pointer' ? { coast: BUSY } : {}) }
+  // The example beats every quarter note.
+  const pulse = way !== 'ghost' && $<HTMLInputElement>('two').checked ? 2 : 1
+  keeper = new HandKeeper($<HTMLInputElement>('lefty').checked ? 'left' : 'right')
+  concert = new Concert(orchestra!, (time) => heardAt!.at(time + skipped), (x, y) => scene.sectionAt(x, y), manner, pulse)
   view = null
+  ended = null
+  endAt = 0
   hands = { baton: null, other: null }
-  pointer.seen = false
-  resting = null
+  pointer.rest()
   tappedAt = -9
-  lastHand = 0
-  if (way === 'ghost') ghost = { conductor: new Ghost(scene.aim), since: seconds() }
+  ghost = way === 'ghost' ? { conductor: new Ghost(scene.aim), since: seconds() } : null
+  lessons.again()
   act('playing')
-  $('pause').focus({ preventScroll: true })
+  $('direction').focus({ preventScroll: true })
 }
 
 function act(name: 'lobby' | 'playing' | 'ending'): void {
   document.body.dataset.act = name
-  room()
   document.querySelector<HTMLElement>('.ending')!.hidden = name !== 'ending'
+  measure()
 }
 
-function leave(): void {
+/** Everything that belongs to one performance goes away. */
+function clear(): void {
   camera?.close()
   camera = null
   ghost = null
-  concert?.cut(seconds())
   concert = null
   view = null
+  endAt = 0
   hands = { baton: null, other: null }
-  pause(false)
   say(null)
-  note('privacy')
+}
+
+function leave(): void {
+  concert?.cut(seconds())
+  clear()
+  pause(false)
+  home()
+}
+
+/** Whoever comes next learns from the beginning. */
+function home(): void {
+  ended = null
+  lessons = new Lessons()
+  tell(null)
   act('lobby')
+  back()
 }
 
 /* ---------- hands ---------- */
-
-let lastHand = 0
 
 /** The camera sees less than the arms can reach, so the middle of the picture is the whole screen. */
 const wide = (v: number, from: number, to: number) => Math.max(0.02, Math.min(0.98, (v - from) / (to - from)))
 
 function see({ time: taken, seen }: Sight): void {
-  const time = taken - away
+  const time = taken - skipped
   const { baton, other } = keeper.next(time, seen)
   if (!concert || paused) return
   const left = keeper.side === 'left'
-  if (baton) lastHand = time
   // The free hand reaches the whole orchestra without crossing in front of the body.
   const reach = other && (left ? wide(other.x, 0.45, 0.95) : wide(other.x, 0.05, 0.55))
   const free = other && { x: reach!, y: wide(other.y, 0.12, 0.88), fist: other.fist }
   hands = { baton: baton && { x: wide(baton.x, 0.08, 0.92), y: baton.y, fist: baton.fist }, other: free }
-  concert.adjust(camera!.path + heardAt!.delay, lead())
+  concert.adjust(camera!.path + heardAt!.delay)
   advance({ time, baton, other: free })
 }
-
-const lead = () => (query.get('lead') === 'conductor' ? CONDUCTOR.lead : VISITOR.lead)
 
 function advance(frame: Frame): void {
   const before = view
@@ -244,6 +282,20 @@ function advance(frame: Frame): void {
   // Between two drawings there may be more than one picture of the camera.
   if (before && !drawn) view = { ...view, events: [...before.events, ...view.events], struck: view.struck.map((s, i) => s || before.struck[i]!) }
   drawn = false
+  for (const event of view.events) if (event.type === 'cue') lessons.learn('call')
+}
+
+/** One step of whoever conducts with a mouse, a finger or the keyboard. */
+function point(now: number): void {
+  // Before the music starts everything is an upbeat, wherever the hand is.
+  const playing = view?.mood === 'playing' || view?.mood === 'holding'
+  const away = playing && pointer.away
+  const baton = pointer.seen ? { x: pointer.x, y: pointer.y, fist: 0 } : null
+  if (baton) keyed = false
+  hands = { baton: away ? null : (baton ?? (keyed || !playing ? beaten(now) : null)), other: null }
+  concert!.adjust(heardAt!.delay + 0.02)
+  advance({ time: now, baton, other: null, away })
+  if (view!.events.some((e) => e.type === 'beat')) pointer.landed()
 }
 
 /* ---------- each drawing ---------- */
@@ -258,20 +310,18 @@ function frame(): void {
   pace.push(now)
   while (pace.length && now - pace[0]! > 1) pace.shift()
   if (concert && !paused) {
-    if (way === 'pointer') {
-      hands = { baton: pointer.seen ? { x: pointer.x, y: pointer.y, fist: 0 } : beaten(now), other: null }
-      concert.adjust(heardAt!.delay + 0.02, lead())
-      advance({ time: now, baton: pointer.seen ? hands.baton : null, other: null })
-    } else if (way === 'ghost') {
+    if (way === 'pointer') point(now)
+    else if (way === 'ghost') {
       const f = ghost!.conductor.at(now - ghost!.since)
       hands = f
-      concert.adjust(heardAt!.delay + 0.02, lead())
+      concert.adjust(heardAt!.delay + 0.02)
       advance({ ...f, time: now })
     }
-  }
-  if (view) {
-    say(paused ? 'paused' : lesson(now, view))
+    say(lessons.next(now, view, by(), hands.baton !== null, way === 'ghost'))
     showTempo(now, view)
+  }
+  if (concert && paused) say('paused')
+  if (view) {
     view.awake.forEach((awake, i) => {
       const pressed = String(awake)
       if (buttons[i]!.getAttribute('aria-pressed') !== pressed) buttons[i]!.setAttribute('aria-pressed', pressed)
@@ -279,7 +329,8 @@ function frame(): void {
     if (view.act === 'applause' && !endAt) endAt = now + 2.4
     if (endAt && now > endAt) finish()
   }
-  scene.draw(now, view, { ...(document.body.dataset.act === 'lobby' ? invitation(now) : hands), left: concert ? keeper.side === 'left' : $<HTMLInputElement>('lefty').checked })
+  const lobby = document.body.dataset.act === 'lobby'
+  scene.draw(now, view, { ...(lobby ? invitation(now) : hands), left: concert ? keeper.side === 'left' : $<HTMLInputElement>('lefty').checked })
   if (view) {
     view = { ...view, events: [], struck: view.struck.map(() => false) }
     drawn = true
@@ -288,18 +339,18 @@ function frame(): void {
 }
 
 let tappedAt = -9
-/** With the keyboard there is no hand to follow, so the baton does what the key says. */
+/** With the keyboard there is no hand to follow, so the baton does what the key says, under the notes. */
 function beaten(now: number): Frame['baton'] {
   const since = now - tappedAt
   const dip = calm ? 0 : since < 0.07 ? since / 0.07 : Math.max(0, 1 - (since - 0.07) / 0.3) ** 2
-  return { x: scene.layout.tall ? 0.72 : 0.6, y: (scene.layout.tall ? 0.33 : 0.36) + dip * 0.07, fist: 0 }
+  return { x: scene.layout.tall ? 0.72 : 0.62, y: (scene.layout.tall ? 0.46 : 0.5) + dip * 0.06, fist: 0 }
 }
 
 /** Before anybody plays, the baton shows how. */
 function invitation(now: number): Pick<Frame, 'baton' | 'other'> {
   const { tall, low } = scene.layout
-  const x = tall ? 0.72 : low ? 0.46 : 0.6
-  const y = tall ? 0.36 : 0.4
+  const x = tall ? 0.8 : low ? 0.7 : 0.68
+  const y = tall ? 0.37 : 0.42
   if (calm) return { baton: { x, y, fist: 0 }, other: null }
   const beat = now / 0.82
   const part = beat % 1
@@ -307,25 +358,42 @@ function invitation(now: number): Pick<Frame, 'baton' | 'other'> {
   return { baton: { x: x + Math.sin(beat * Math.PI) * 0.022, y: y + 0.07 - up * 0.14, fist: 0 }, other: null }
 }
 
+/* ---------- the end ---------- */
+
 function finish(): void {
-  endAt = 0
-  camera?.close()
-  camera = null
-  const w = { title: word('posterTitle'), line: word('posterLine'), lasted: word('lasted'), tempo: word('tempo'), held: word('held'), called: word('called'), music: word('music') }
-  const picture = poster(concert!.journey, w, Object.fromEntries(SECTIONS.map((id) => [id, word(id)])))
-  picture.toBlob((blob) => {
-    const image = $<HTMLImageElement>('poster')
-    if (image.src) URL.revokeObjectURL(image.src)
-    image.src = URL.createObjectURL(blob!)
-    image.alt = `${word('posterTitle')}. ${word('posterLine')}`
-  })
-  concert = null
-  view = null
-  ghost = null
-  hands = { baton: null, other: null }
-  say(null)
+  ended = { journey: concert!.journey, watched: way === 'ghost' }
+  clear()
+  souvenir()
   act('ending')
   $('done').focus({ preventScroll: true })
+}
+
+let picture: File | null = null
+/** The address goes in the picture, unless this copy only exists on this computer. */
+const address = ['localhost', '127.0.0.1', ''].includes(location.hostname) ? '' : `, ${location.host}`
+
+function souvenir(): void {
+  const { journey, watched } = ended!
+  $('done').textContent = word(watched ? 'watched' : 'done')
+  $('doneLine').textContent = word(watched ? 'watchedLine' : 'doneLine')
+  $('once').textContent = word(watched ? 'choose' : 'once')
+  $('download').hidden = $('home').hidden = watched
+  $('once').className = watched ? 'go' : 'way'
+  const w = {
+    title: word('posterTitle'), line: word('posterLine'), lasted: word('lasted'), tempo: word('tempo'), held: word('held'), called: word('called'),
+    music: word('music'), signature: word('signature') + address,
+  }
+  poster(journey, w, Object.fromEntries(SECTIONS.map((id) => [id, word(id)]))).toBlob((blob) => {
+    picture = new File([blob!], 'air-orchestra.png', { type: 'image/png' })
+    const image = $<HTMLImageElement>('poster')
+    if (image.src) URL.revokeObjectURL(image.src)
+    image.src = URL.createObjectURL(picture)
+    image.alt = `${w.title}. ${w.line}`
+    // Phones hand the picture to other applications. Where that is not possible, it is saved.
+    const can = !watched && navigator.canShare?.({ files: [picture] }) === true
+    $('share').hidden = !can
+    $('download').className = can ? 'way' : 'go'
+  })
 }
 
 /* ---------- desk ---------- */
@@ -342,7 +410,7 @@ function pause(on: boolean): void {
     camera = null
     return
   }
-  away += performance.now() / 1000 - pausedAt!
+  skipped += performance.now() / 1000 - pausedAt!
   pausedAt = null
   void context?.resume()
   if (way !== 'camera' || !concert) return
@@ -350,14 +418,14 @@ function pause(on: boolean): void {
   void camera.open().then((trouble) => {
     if (!trouble) return
     leave()
-    note(trouble)
+    offer('pointer')
+    tell(trouble)
   })
 }
 
 function mute(): void {
   silent = !silent
   orchestra?.mute(silent)
-  $('mute').setAttribute('aria-pressed', String(silent))
   $('mute').dataset.w = silent ? 'unmute' : 'mute'
   $('mute').textContent = word(silent ? 'unmute' : 'mute')
 }
@@ -365,22 +433,27 @@ function mute(): void {
 /** D shows the numbers behind the stage. */
 function gauge(): void {
   const ms = (s: number) => `${Math.round(s * 1000)} ms`
+  const late = orchestra?.late ?? []
   $('gauge').textContent = [
     `screen ${pace.length} fps`,
     camera ? `camera to answer ${ms(camera.path)} (${camera.engine})` : `hands: ${way}`,
     heardAt ? `speaker ${ms(heardAt.delay)}` : '',
+    late.length ? `late notes ${late.filter((s) => s > 0.005).length} of the last ${late.length}, worst ${ms(Math.max(...late))}` : '',
     view ? `beat ${view.beat.toFixed(2)}  ${Math.round(60 / view.period)} bpm  ${view.mood}  level ${view.level.toFixed(2)}` : '',
   ].filter(Boolean).join('\n')
 }
 
-$('camera').onclick = () => void enter('camera')
-$('pointer').onclick = () => void enter('pointer')
-$('watch').onclick = () => void enter('ghost')
+/** A click that came from the keyboard has no count. */
+const typed = (e: MouseEvent) => e.detail === 0
+$('camera').onclick = (e) => void enter('camera', typed(e))
+$('pointer').onclick = (e) => void enter('pointer', typed(e))
+$('watch').onclick = (e) => void enter('ghost', typed(e))
 $('pause').onclick = () => pause(!paused)
 $('mute').onclick = mute
 $('leave').onclick = leave
-$('home').onclick = () => { note('privacy'); act('lobby') }
-$('once').onclick = () => void enter(way)
+$('home').onclick = home
+$('once').onclick = (e) => (ended?.watched ? home() : void enter(way, typed(e)))
+$('share').onclick = () => void navigator.share({ files: [picture!], title: 'Air Orchestra' }).catch(() => {})
 $('download').onclick = () => {
   const a = document.createElement('a')
   a.href = $<HTMLImageElement>('poster').src
@@ -391,48 +464,67 @@ for (const b of document.querySelectorAll<HTMLElement>('[data-l]'))
   b.onclick = () => {
     language = b.dataset.l as Language
     localStorage.setItem('language', language)
+    // The address says the same as the screen, so a link or a reload keeps the language.
+    query.set('l', language)
+    history.replaceState(null, '', `?${query}${location.hash}`)
     speak()
   }
 
-let resting: { x: number; y: number } | null = null
-const track = (e: PointerEvent) => {
-  // The finger covers what it touches, so the glove goes a little above it.
-  pointer.x = Math.max(0.02, Math.min(0.98, e.clientX / innerWidth))
-  pointer.y = (e.clientY - (e.pointerType === 'touch' ? 70 : 0)) / innerHeight
-  // A mouse that trembles on the table does not take the baton from the keyboard.
-  if (resting && Math.hypot(pointer.x - resting.x, pointer.y - resting.y) < 0.06) return
-  resting = null
-  pointer.seen = true
+const about = $<HTMLDialogElement>('about')
+$('open').onclick = () => {
+  about.showModal()
+  $('aboutTitle').focus()
 }
-addEventListener('pointermove', track)
-$('hall').addEventListener('pointerdown', track)
+$('close').onclick = () => about.close()
+about.onclick = (e) => { if (e.target === about) about.close() }
+$<HTMLInputElement>('two').checked = query.get('in') === '2'
+$<HTMLInputElement>('behind').checked = query.get('lead') === 'conductor'
+/** Known only when it is published: VITE_REPO=https://… npm run build */
+if (import.meta.env.VITE_REPO) {
+  $<HTMLAnchorElement>('code').href = import.meta.env.VITE_REPO
+  $('code').parentElement!.hidden = false
+}
+
+const under = (e: PointerEvent): Under => {
+  const target = e.target instanceof Element ? e.target : null
+  return target?.closest('.stage button') ? 'section' : target?.closest('.desk, .top') ? 'desk' : null
+}
+const screen = () => ({ width: innerWidth, height: innerHeight })
+addEventListener('pointermove', (e) => pointer.move(e.clientX, e.clientY, under(e), screen()))
+addEventListener('pointerdown', (e) => pointer.press(e.clientX, e.clientY, under(e), screen()))
+addEventListener('pointerup', () => pointer.lift())
+addEventListener('pointercancel', () => pointer.lift())
+// After a click the space bar goes back to being the baton.
+$('stage').parentElement!.addEventListener('click', (e) => { if (!typed(e)) (document.activeElement as HTMLElement | null)?.blur() })
 addEventListener('keydown', (e) => {
+  if (about.open) return
   if (e.key === 'd' && !e.repeat) $('gauge').hidden = !$('gauge').hidden
-  if (!concert || e.repeat || e.ctrlKey || e.metaKey) return
+  if (!concert || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
   const now = seconds()
   if (e.key === 'Escape') leave()
-  else if (e.key === ' ' && !paused) {
-    // The space bar is the baton, also when a button has the focus.
+  else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
     e.preventDefault()
+    if (paused || way !== 'pointer') return
     concert.tap(now)
     tappedAt = now
-    if (pointer.seen) resting = { x: pointer.x, y: pointer.y }
-    pointer.seen = false
+    keyed = true
+    pointer.rest()
   } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault()
     concert.nudge(e.key === 'ArrowUp' ? 0.12 : -0.12)
-  } else if (e.key >= '1' && e.key <= '5') [...$('stage').querySelectorAll('button')][Number(e.key) - 1]!.click()
+    lessons.learn('bigger')
+  } else if (e.key >= '1' && e.key <= '5') call(buttons.indexOf([...$('stage').querySelectorAll('button')][Number(e.key) - 1]!))
   else if (e.key === 'c') concert.cut(now)
   else if (e.key === 'p') pause(!paused)
   else if (e.key === 'm') mute()
 })
-addEventListener('keyup', (e) => { if (e.key === ' ' && concert) e.preventDefault() })
 addEventListener('resize', measure)
 document.addEventListener('visibilitychange', () => { if (document.hidden && concert) pause(true) })
 
 speak()
+await document.fonts.load('40px Signs', SIGN.clef)
 measure()
-await document.fonts.load('40px Bravura', SIGN.clef)
+void document.fonts.ready.then(measure)
 void document.fonts.load('700 40px "Old Standard TT"')
 void document.fonts.load('italic 40px "Old Standard TT"')
 requestAnimationFrame(frame)

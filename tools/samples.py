@@ -65,6 +65,11 @@ def pitch(x: np.ndarray, near: float) -> float:
     return float(steps[close][found[close].argmax()])
 
 
+def speaks(x: np.ndarray, body: float) -> float:
+    """Seconds until the ear says "now": when the attack reaches half of the loudness of the note."""
+    return round(float(np.argmax(level(x, 0.005) > body / 2)) / RATE, 3)
+
+
 def loop(x: np.ndarray) -> tuple[np.ndarray, float, float]:
     """A stretch that can repeat without being noticed: same phase at both ends, and a crossfade."""
     fade = int(0.18 * RATE)
@@ -96,12 +101,12 @@ def prepare(path: Path, looped: bool, midi: int) -> tuple[np.ndarray, dict]:
     if not looped:
         x = x[: int(2.6 * RATE)].copy()
         x[-int(0.5 * RATE) :] *= np.linspace(1, 0, int(0.5 * RATE)) ** 2
-        return x, {"tune": {45: 1.84, 50: -0.51}[midi]}
+        return x, {"tune": {45: 1.84, 50: -0.51}[midi], "speaks": speaks(x, 0.5)}
     y, start, end = loop(x)
     # A little more after the loop, so that a decoder that adds or eats a few samples does no harm.
     y = np.concatenate([y, y[int(start * RATE) : int(start * RATE) + int(0.05 * RATE)]])
     tune = pitch(y, midi) if len(y) > 0.8 * RATE + 32768 else 0.0
-    return y, {"loop": [round(start, 5), round(end, 5)], "tune": round(tune, 2)}
+    return y, {"loop": [round(start, 5), round(end, 5)], "tune": round(tune, 2), "speaks": speaks(y, 0.11)}
 
 
 def save(x: np.ndarray, name: str) -> int:

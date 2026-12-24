@@ -21,45 +21,89 @@
     <h1 id="title" data-w="title"></h1>
     <p class="lead" data-w="lead"></p>
     <div class="podium">
-      <div class="ways">
-        <button class="go" id="camera" data-w="camera"></button>
-        <button class="way" id="pointer"></button>
-        <button class="way" id="watch" data-w="watch"></button>
+      <div class="start">
+        <p id="news" role="alert"></p>
+        <div class="ways">
+          <button class="go" id="camera" data-w="camera"></button>
+          <button class="way" id="pointer"></button>
+          <button class="way" id="watch" data-w="watch"></button>
+        </div>
       </div>
       <div class="terms">
         <label class="lefty"><input type="checkbox" id="lefty"><span data-w="lefty"></span></label>
-        <p id="note" role="status" data-w="privacy"></p>
+        <p class="privacy" data-w="privacy"></p>
+        <p class="author" data-w="author"></p>
       </div>
     </div>
   </section>
 
   <section class="playing" aria-labelledby="direction">
     <p class="tempo" id="tempo" aria-hidden="true"></p>
-    <p class="direction" id="direction" role="status"></p>
+    <p class="direction" id="direction" role="status" tabindex="-1"></p>
     <div class="desk">
       <button id="pause" data-w="pause"></button>
-      <button id="mute" data-w="mute" aria-pressed="false"></button>
+      <button id="mute" data-w="mute"></button>
       <button id="leave" data-w="leave"></button>
     </div>
     <div class="stage" id="stage" role="group"></div>
-    <p class="unseen" data-w="keys"></p>
   </section>
 
   <section class="ending" aria-labelledby="done" hidden>
     <img id="poster" alt="">
     <div>
-      <h2 id="done" data-w="done" tabindex="-1"></h2>
-      <p data-w="doneLine"></p>
-      <button class="go" id="download" data-w="download"></button>
-      <button class="way" id="once" data-w="once"></button>
+      <h2 id="done" tabindex="-1"></h2>
+      <p id="doneLine"></p>
+      <button class="go" id="share" data-w="share" hidden></button>
+      <button class="way" id="download" data-w="download"></button>
+      <button class="way" id="once"></button>
       <button class="way" id="home" data-w="home"></button>
+      <p class="author" data-w="author"></p>
     </div>
   </section>
 </main>
 
-<div class="languages" role="group" aria-label="Idioma / Language">
-  <button data-l="es" lang="es" aria-label="Español">ES</button><button data-l="en" lang="en" aria-label="English">EN</button>
-</div>
+<header class="top">
+  <button id="open" data-w="about" aria-haspopup="dialog"></button>
+  <div class="languages" role="group" aria-label="Idioma / Language">
+    <button data-l="es" lang="es" aria-label="Español">ES</button><button data-l="en" lang="en" aria-label="English">EN</button>
+  </div>
+</header>
+
+<dialog id="about" aria-labelledby="aboutTitle">
+  <div>
+    <div class="head">
+      <h2 id="aboutTitle" data-w="about" tabindex="-1"></h2>
+      <button id="close" data-w="close"></button>
+    </div>
+    <p data-w="aboutHands"></p>
+    <p data-w="aboutPrivacy"></p>
+    <h3 data-w="measured"></h3>
+    <p id="measured" data-w="measuredText"></p>
+    <h3 data-w="musicians"></h3>
+    <label class="choice"><input type="checkbox" id="two"><span><b data-w="inTwo"></b><small data-w="inTwoLine"></small></span></label>
+    <label class="choice"><input type="checkbox" id="behind"><span><b data-w="behind"></b><small data-w="behindLine"></small></span></label>
+    <h3 data-w="keyboard"></h3>
+    <dl class="keys">
+      <div><dt data-w="space"></dt><dd data-w="keysBeat"></dd></div>
+      <div><dt>↑ ↓</dt><dd data-w="keysLevel"></dd></div>
+      <div><dt>1–5</dt><dd data-w="keysCall"></dd></div>
+      <div><dt>C</dt><dd data-w="keysCut"></dd></div>
+      <div><dt>P</dt><dd data-w="keysPause"></dd></div>
+      <div><dt>M</dt><dd data-w="keysMute"></dd></div>
+      <div><dt>Esc</dt><dd data-w="keysLeave"></dd></div>
+      <div><dt>D</dt><dd data-w="keysGauge"></dd></div>
+    </dl>
+    <h3 data-w="credits"></h3>
+    <ul>
+      <li><a href="https://github.com/MarkGotham/Hauptstimme" target="_blank" rel="noreferrer" data-w="creditScore"></a></li>
+      <li><a href="https://github.com/sgossner/VSCO-2-CE" target="_blank" rel="noreferrer" data-w="creditSound"></a></li>
+      <li><a href="https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker" target="_blank" rel="noreferrer" data-w="creditHands"></a></li>
+      <li><a href="https://github.com/steinbergmedia/bravura" target="_blank" rel="noreferrer" data-w="creditType"></a></li>
+      <li hidden><a id="code" target="_blank" rel="noreferrer" data-w="code"></a></li>
+    </ul>
+    <p data-w="author"></p>
+  </div>
+</dialog>
 <pre id="gauge" hidden></pre>
 <script type="module" src="/src/main.ts"></script>
 </body>

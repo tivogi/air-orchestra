@@ -8,6 +8,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import type { Browser } from 'playwright-core'
 
 const PHOTO = 'https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg'
+/** Of the photo, so that the test always films the same hand. */
+const SHA256 = '70cbeb38e198c9862202e0979c21a99b40ca980d3e7b250176c85b1636a40f12'
 const FPS = 30
 /** Beats of 0.6 s and, at the end, a hand that stays still. The video then starts again. */
 export const PERIOD = 0.6
@@ -21,6 +23,7 @@ export async function fakeCamera(browser: Browser, folder: URL): Promise<string>
   if (saved) return target.pathname.slice(process.platform === 'win32' ? 1 : 0)
   const answer = await fetch(PHOTO)
   const photo = Buffer.from(await answer.arrayBuffer())
+  if (createHash('sha256').update(photo).digest('hex') !== SHA256) throw new Error(`${PHOTO} is not the photo this test was written with`)
   const page = await browser.newPage()
   const frames = Math.round((BEATS * PERIOD + STILL) * FPS)
   const pictures = await page.evaluate(
@@ -48,7 +51,6 @@ export async function fakeCamera(browser: Browser, folder: URL): Promise<string>
     { photo: photo.toString('base64'), frames, fps: FPS, period: PERIOD, beats: BEATS },
   )
   await page.close()
-  await writeFile(new URL('photo.sha256', folder), createHash('sha256').update(photo).digest('hex'))
   await writeFile(target, Buffer.concat(pictures.map((p) => Buffer.from(p, 'base64'))))
   return target.pathname.slice(process.platform === 'win32' ? 1 : 0)
 }

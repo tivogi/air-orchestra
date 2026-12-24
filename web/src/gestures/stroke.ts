@@ -22,15 +22,15 @@ export interface StrokeOptions {
   apart: number
 }
 
-export const STROKE: StrokeOptions = { minCutoff: 3.5, beta: 25, down: 0.2, up: 0.1, least: 0.03, forget: 1.2, apart: 0.24 }
+export const STROKE: StrokeOptions = { minCutoff: 7, beta: 25, down: 0.25, up: 0.1, least: 0.03, forget: 0.7, apart: 0.24 }
 
 export type StrokeEvent =
   /** The hand began to rise from stillness. */
   | { type: 'rise'; from: number }
   /** It turned at `top` and is coming down. `rise` is how far it went up. */
   | { type: 'fall'; from: number; top: number; rise: number }
-  /** It landed at `ictus`, after a stroke of this size. */
-  | { type: 'beat'; ictus: number; size: number }
+  /** It landed at `ictus`, after a stroke of this size that came down in `fell` seconds. */
+  | { type: 'beat'; ictus: number; size: number; fell: number }
 
 interface Point { time: number; height: number; smooth?: number }
 
@@ -83,13 +83,6 @@ export class StrokeReader {
     return { ictus: this.top.time + (now - this.top.time) / part, done }
   }
 
-  /** How far the hand moved during the last `seconds`, up and down. */
-  travel(seconds: number): number {
-    const now = this.recent.at(-1)?.time ?? 0
-    const heights = this.recent.filter((p) => now - p.time <= seconds).map((p) => p.height)
-    return heights.length ? Math.max(...heights) - Math.min(...heights) : 0
-  }
-
   reset(): void {
     this.smooth.reset()
     this.recent = []
@@ -110,8 +103,9 @@ export class StrokeReader {
     }
     if (!this.rising && h < this.low.height) this.low = { time, height: h }
     if (h > this.top.height) this.top = { time, height: h }
-    if (this.top.height - h > this.bar(time, this.options.down)) {
-      const rise = this.top.height - this.low!.height
+    const rise = this.top.height - this.low!.height
+    // A long way up needs a clear way down: a hand that arrives and settles is not falling.
+    if (this.top.height - h > Math.max(this.bar(time, this.options.down), this.options.down * 0.75 * rise)) {
       const event: StrokeEvent = { type: 'fall', from: this.low!.time, top: this.top.time, rise }
       this.start = this.low!.height
       this.falling = true
@@ -136,6 +130,7 @@ export class StrokeReader {
     if (!still && h - this.low!.height < Math.max(this.options.least * 0.35, this.noise * 3, this.options.up * this.expected(time))) return null
     const size = this.top.height - this.low!.height
     const ictus = still ? this.arrival(size) : this.vertex(this.low!.time)
+    const fell = ictus - this.top.time
     this.falling = false
     this.rising = !still
     this.top = { time, height: h }
@@ -144,7 +139,7 @@ export class StrokeReader {
     this.usual = Math.max(this.options.least, this.expected(time) + (size - this.expected(time)) * 0.5)
     this.usualAt = time
     this.lastBeat = ictus
-    return { type: 'beat', ictus, size }
+    return { type: 'beat', ictus, size, fell }
   }
 
   private isStill(time: number, seconds: number): boolean {

@@ -10,21 +10,29 @@ No server, no account, no installation. The video never leaves the page, and you
 
 Showing a hand on a screen is easy. Following a conductor is not, because sound that starts when the hand lands is already late, and sound that runs on by itself is not being conducted.
 
-So the program treats a stroke as a promise. While the hand falls, it estimates when it will land and schedules the notes for that moment on the clock of the sound card. If the hand stops halfway, the promise is taken back and the last chord is held. **No fall, no note.**
+So the program treats a stroke as a promise. While the hand falls, it estimates when it will land and schedules the notes for that moment on the clock of the sound card. If the hand stops halfway, the promise is taken back and the last chord is held.
+
+What that buys is time. A player that waits to see the landing counts the beats just as well, but its notes come about 90 ms later.
 
 <!-- figures: summary -->
 
-| Question | Result | Measured on |
-| --- | --- | --- |
-| Is it a fist? | ROC-AUC 0.9987 (0.9980–0.9993); catches 97.4% with 0.5 false alarms per 1,000 hands | 201,119 hands of 4,105 people it never saw |
-| Does it play exactly the beats conducted? | At least 98.5% of performances in each of 7 scenes | 400 new simulated performances per scene |
-| How far is the note from the hand? | Median error 9 to 18 ms | The same performances |
-| Does it wait when the hand waits? | 99.9% of holds | 800 holds |
-| Can it follow real conductors? | A note on 80.0% of their strokes, median 18 ms away | 27.4 minutes of Haitink and Mehta, opened once |
+| Question | Air Orchestra | A player that answers each landing | Measured on |
+| --- | --- | --- | --- |
+| How long after the hand does the note sound? | 126 to 133 ms | 217 to 236 ms | Medians of 7 scenes, 400 simulated performances each, with 160 ms between the movement and the sound |
+| Does it play exactly the beats conducted? | 98.5% or more in each scene | 97.3% or more | The same performances |
+| Does it wait when the hand waits? | 100.0% of holds; 87.3% if the hand sways |  | 800 and 400 holds |
+| Can it follow professional conductors? | Agreement 0.73, where chance gives 0.23 | 0.74 | 27.4 minutes of Haitink and Mehta |
+| Is it a fist? | Catches 97.4% with 0.5 false alarms per 1,000 hands |  | 201,119 photographs of 4,105 people it never saw |
 
 <!-- end -->
 
-Two simple players hear the same hands for comparison. One that keeps its own tempo plays the exact number of beats in 4% to 22% of the performances, and one that answers each stroke in none. The method, the limits and what is not proven are in [docs/EVALUATION.md](docs/EVALUATION.md).
+Three things to know before believing the table:
+
+- The simulated hands follow the same idea of a beat as the program. They prove that it does what it was designed to do, not that every person moves like that.
+- With professional conductors, foreseeing does not work: their hands also subdivide, breathe and shape phrases. There is a setting for them that waits for the landing (`?lead=conductor`), and it only ties with the simple player. With the usual setting the agreement falls to 0.51.
+- No musician marked the beats of those recordings. The reference is where the hand lands.
+
+The method, the corrections and what is not proven are in [docs/EVALUATION.md](docs/EVALUATION.md).
 
 ## What you can do
 
@@ -32,9 +40,11 @@ Two simple players hear the same hands for comparison. One that keeps its own te
 |---|---|---|
 | Raise a hand and bring it down | The same movement, or the space bar | Starts, with the tempo of your upbeat |
 | Larger or smaller strokes | The same, or the arrows | Plays louder or softer |
-| Hold still | The same | Holds the chord until you move |
-| Take the other hand to a section | Tap it, or 1 to 5 | That section comes in |
+| Hold still, or sway without falling | The same, or stop pressing | Holds the chord until you move |
+| Take the other hand to a section | Click or tap it, or 1 to 5 | That section comes in |
 | Close the other hand | C | Silence |
+
+Beethoven wrote half note = 80. Whoever learnt to conduct can beat it in two, from "How it works" or with `?in=2`.
 
 At the end you get your own score: the notes are as far apart as you played them, and the lines are thicker where you asked for more.
 
@@ -54,7 +64,7 @@ flowchart LR
   C --> G[Staff and gloves]
 ```
 
-About 3,500 lines of TypeScript without a framework, and one dependency: MediaPipe, which finds the points of the hands. Everything after the points was written here: the stroke detector, the tempo, the fist classifier, the audio engine, the wave of the staff, the engraving and the drawings. More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DESIGN.md](docs/DESIGN.md) and the [decisions](docs/adr/README.md).
+About 4,000 lines of TypeScript without a framework, and one dependency: MediaPipe, which finds the points of the hands. Everything after the points was written here: the stroke detector, the tempo, the fist classifier, the audio engine, the wave of the staff, the engraving and the drawings. More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DESIGN.md](docs/DESIGN.md) and the [decisions](docs/adr/README.md).
 
 ## Run it
 
@@ -68,14 +78,16 @@ npm test           # gestures, score, sound and staff, without a camera
 npm run build && npm run e2e    # the finished page in a real browser, with a filmed hand
 ```
 
-Press D while conducting to see the delay of each part.
+Press D while conducting to see the delay of each part and how many notes were late. To publish it, build with `SITE=https://your.address` so that shared links have their picture.
 
 ## Limits
 
-- It needs reasonable light. At 15 pictures per second it loses or gains a beat in one performance out of ten.
+- It needs reasonable light. At 15 pictures per second it loses or gains a beat in about one performance out of ten.
 - It hears beats, not bars: the direction of the stroke is not used.
+- Before the music starts, a hand that waves or scratches a head can play one note, sometimes two.
+- When the hand leaves the picture the orchestra goes on for two seconds, about four notes, and then waits.
 - Bluetooth headphones add a delay that no page can remove.
-- Nobody has measured yet whether it feels good. The figures say it is exact, which is not the same.
+- Nobody has measured yet whether it feels good. The figures say it is early and exact, which is not the same.
 
 ## Credits
 

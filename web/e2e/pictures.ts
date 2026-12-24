@@ -11,7 +11,7 @@ const sizes: [string, number, number, string][] = [
   ['phone', 390, 844, 'es'], ['turned', 844, 390, 'en'], ['tablet', 768, 1024, 'es'], ['laptop', 1280, 720, 'en'], ['small', 320, 640, 'es'],
 ]
 const server = await preview({ preview: { port: PORT, strictPort: true } })
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--autoplay-policy=no-user-gesture-required'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--autoplay-policy=no-user-gesture-required', '--disable-gpu'] })
 await Promise.all(sizes.map(async ([name, width, height, l]) => {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: name !== 'laptop', isMobile: name !== 'laptop' })
   const page = await context.newPage()

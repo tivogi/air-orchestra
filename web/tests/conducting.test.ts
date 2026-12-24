@@ -3,7 +3,7 @@ import { perform, type Part } from '../src/ghost/conducting.ts'
 import { listen } from '../bench/listen.ts'
 import { SCENES } from '../bench/scenes.ts'
 import { Maestro } from '../src/gestures/maestro.ts'
-import { CONDUCTOR, VISITOR } from '../src/gestures/podium.ts'
+import { CONDUCTOR, VISITOR, timing, type Manner } from '../src/gestures/podium.ts'
 import type { Frame, GestureEvent } from '../src/gestures/types.ts'
 
 const SEEDS = [1, 2, 3, 4, 5]
@@ -21,7 +21,7 @@ describe('the orchestra follows the hand', () => {
     const p = perform(7, () => [{ do: 'rest', seconds: 1 }, beats(1, 90), { do: 'rest', seconds: 2 }])
     const { sounded } = listen(p)
     expect(sounded).toHaveLength(1)
-    expect(Math.abs(sounded[0]! - p.strokes[0]!.to - VISITOR.lead)).toBeLessThan(0.12)
+    expect(Math.abs(sounded[0]! - p.strokes[0]!.to - timing(VISITOR).lead)).toBeLessThan(0.12)
   })
 
   it('waits for as long as the hand is still', () => {
@@ -47,8 +47,8 @@ describe('the orchestra follows the hand', () => {
 
   it('gives conductors the delay they expect', () => {
     const p = perform(2, SCENES.steady!)
-    const late = (lead: typeof VISITOR) => {
-      const off = listen(p, lead).sounded.map((t, i) => t - p.strokes[i]!.to).sort((a, b) => a - b)
+    const late = (manner: Manner) => {
+      const off = listen(p, timing(manner)).sounded.map((t, i) => t - p.strokes[i]!.to).sort((a, b) => a - b)
       return off[off.length >> 1]!
     }
     expect(late(CONDUCTOR) - late(VISITOR)).toBeCloseTo(0.1, 1)
@@ -58,6 +58,35 @@ describe('the orchestra follows the hand', () => {
     const level = (size: number) => listen(perform(5, () => [{ do: 'rest', seconds: 1 }, beats(6, 90, 0.2), beats(8, 90, size)])).levels.at(-20)!.level
     expect(level(0.07)).toBeLessThan(level(0.12))
     expect(level(0.12)).toBeLessThan(level(0.22))
+  })
+})
+
+describe('what the reviewers broke', () => {
+  const rest = (seconds: number): Part => ({ do: 'rest', seconds })
+
+  it('does not get louder when nobody asks for it', () => {
+    const { levels } = listen(perform(8, () => [rest(1), beats(120, 100, 0.2)]))
+    const late = levels.slice(-400).map((l) => l.level)
+    expect(Math.max(...late)).toBeLessThan(0.7)
+    expect(Math.min(...late)).toBeGreaterThan(0.4)
+  })
+
+  it('starts for whoever raises the hand, waits and then falls', () => {
+    const p = perform(3, () => [rest(1), beats(1, 90), rest(1)])
+    const top = p.strokes[0]!.from + (p.strokes[0]!.to - p.strokes[0]!.from) / 2
+    const high = Math.min(...p.frames.map((f) => f.y))
+    const frames = p.frames.flatMap((f) => (f.time < top ? [f] : [{ ...f, time: f.time + 1.5 }]))
+    const wait = Array.from({ length: 90 }, (_, i) => ({ ...p.frames[0]!, y: high, time: top + i / 60 }))
+    const all = [...frames, ...wait].sort((a, b) => a.time - b.time)
+    const { sounded } = listen({ ...p, frames: all })
+    expect(sounded).toHaveLength(1)
+    expect(Math.abs(sounded[0]! - p.strokes[0]!.to - 1.5)).toBeLessThan(0.3)
+  })
+
+  it('sustains a chord while the hand sways a little', () => {
+    const p = perform(4, () => [rest(1), beats(8, 80), { do: 'rest', seconds: 5, sway: 0.03 }, beats(4, 80)])
+    const [hold] = p.holds.filter((h) => h.from > 1.5)
+    expect(listen(p).sounded.filter((t) => t > hold!.from + 0.3 && t < hold!.to)).toEqual([])
   })
 })
 

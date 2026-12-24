@@ -25,7 +25,8 @@ export interface Performance {
 }
 
 export type Part =
-  | { do: 'rest'; seconds: number }
+  /** `sway`: the hand keeps drawing a small circle, once per second, while it holds. */
+  | { do: 'rest'; seconds: number; sway?: number }
   /** Beats, with the tempo of each one. The first one after a rest is an upbeat. */
   | { do: 'beats'; bpm: number[]; size?: number | number[] }
 
@@ -39,11 +40,13 @@ export function perform(seed: number, script: (random: Random) => Part[], set: W
   const uneven = random.between(0.006, 0.022)
   const strokes: Stroke[] = []
   const holds: Performance['holds'] = []
+  const sways: { from: number; to: number; size: number }[] = []
   let now = 0
   let usual = random.between(0.12, 0.3)
   for (const part of parts) {
     if (part.do === 'rest') {
       if (strokes.length) holds.push({ from: now, to: now + part.seconds })
+      if (part.sway) sways.push({ from: now, to: now + part.seconds, size: part.sway })
       now += part.seconds
       continue
     }
@@ -74,9 +77,16 @@ export function perform(seed: number, script: (random: Random) => Part[], set: W
     } else if (s && time >= s.to && k === strokes.length - 1) {
       lifted = Math.min(1, (time - s.to) / 0.3) * s.size * 0.3
     }
+    const sway = sways.find((w) => time > w.from && time < w.to)
+    if (sway) lifted += (sway.size / 2) * (1 - Math.cos(2 * Math.PI * (time - sway.from)))
     return base + lifted + tremor * Math.sin(2 * Math.PI * shake * time) + wander * Math.sin(time * 0.7 + seed)
   }
 
+  return { strokes, holds, frames: film(random, height, end, set), end }
+}
+
+/** What a webcam makes of a hand at these heights: uneven pictures, blur, noise and a few lost ones. */
+export function film(random: Random, height: (time: number) => number, end: number, set: Webcam = {}): Performance['frames'] {
   const fps = set.fps ?? random.pick([24, 30, 30, 60])
   const noise = set.noise ?? random.between(0.0015, 0.004)
   const lost = set.lost ?? random.between(0, 0.03)
@@ -92,7 +102,7 @@ export function perform(seed: number, script: (random: Random) => Part[], set: W
     slow = slow * 0.7 + random.bell() * noise * 0.6
     if (gone === 0) frames.push({ time, x: 0.6, y: 1 - (y + slow + random.bell() * noise * 0.7) })
   }
-  return { strokes, holds, frames, end }
+  return frames
 }
 
 /** Flat tangents at both ends: the vertical part of the Hermite segment. */

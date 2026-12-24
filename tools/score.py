@@ -9,8 +9,9 @@ The score is the CC0 transcription of the OpenScore project, as published by
 https://github.com/MarkGotham/Hauptstimme. Beethoven presents the 24 bars of the
 theme four times, each with more of the orchestra. This cut plays the theme once
 while the orchestra grows, 8 bars of each of the first three, and then the
-fourth in full. Every bar is his: nothing is added or rewritten. The clarinets
-and the trombones are missing because they rest in these pages.
+fourth, all 24 bars. Every bar is his: nothing is added or rewritten. The
+clarinets and the trombones are missing because they rest in these pages, and
+the contrabassoon, which doubles the basses, because there is no recording of it.
 """
 
 import json

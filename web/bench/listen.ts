@@ -1,5 +1,6 @@
 import { Maestro } from '../src/gestures/maestro.ts'
-import { VISITOR, type PodiumOptions } from '../src/gestures/podium.ts'
+import { VISITOR, timing, type PodiumOptions } from '../src/gestures/podium.ts'
+import { StrokeReader } from '../src/gestures/stroke.ts'
 import type { Performance } from '../src/ghost/conducting.ts'
 
 export interface Heard {
@@ -12,11 +13,11 @@ export interface Heard {
 }
 
 /** Runs the code of the page over a performance: one call per picture. */
-export function listen(performance: Performance, options: PodiumOptions = VISITOR): Heard {
+export function listen(performance: Performance, options: PodiumOptions = timing(VISITOR), seen: (time: number) => boolean = () => true): Heard {
   const maestro = new Maestro(undefined, options)
   const heard: Heard = { sounded: [], read: 0, levels: [] }
   for (const f of performance.frames) {
-    const { slices, events, level } = maestro.step({ time: f.time, baton: { x: f.x, y: f.y, fist: 0 }, other: null })
+    const { slices, events, level } = maestro.step({ time: f.time, baton: seen(f.time) ? { x: f.x, y: f.y, fist: 0 } : null, other: null })
     heard.levels.push({ time: f.time, level })
     heard.read += events.filter((e) => e.type === 'beat').length
     for (const slice of slices) if (Number.isInteger(slice.to) && slice.to > slice.from) heard.sounded[slice.to] = slice.end
@@ -24,25 +25,23 @@ export function listen(performance: Performance, options: PodiumOptions = VISITO
   return heard
 }
 
-/** What most demos do: the next note sounds when the hand stops going down. */
-export function react(performance: Performance, ahead: number): number[] {
+/**
+ * The usual answer: a beat sounds once the hand has landed. It reads the hand
+ * with the same reader as ours, so the only difference is that it promises
+ * nothing. The sound needs `ahead` seconds from the picture that showed it.
+ */
+export function answer(performance: Performance, options: PodiumOptions = timing(VISITOR)): number[] {
+  const reader = new StrokeReader()
   const sounded: number[] = []
-  let before = performance.frames[0]!
-  let down = false
-  for (const f of performance.frames.slice(1)) {
-    const going = f.y > before.y
-    if (down && !going && f.time - (sounded.at(-1) ?? -1) > 0.24) sounded.push(f.time + ahead)
-    down = going
-    before = f
-  }
+  for (const f of performance.frames) if (reader.next(f.time, 1 - f.y)?.type === 'beat') sounded.push(f.time + options.ahead)
   return sounded
 }
 
 /**
- * A better usual answer: smooth the hand, measure the last gap and let the
+ * The other usual answer: smooth the hand, measure the last gap and let the
  * music run at that tempo, moving its phase to each beat. It never waits.
  */
-export function runOn(performance: Performance, options: PodiumOptions = VISITOR): number[] {
+export function runOn(performance: Performance, options: PodiumOptions = timing(VISITOR)): number[] {
   const sounded: number[] = []
   let smooth = 0
   let last = 0

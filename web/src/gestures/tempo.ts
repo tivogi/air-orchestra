@@ -22,7 +22,7 @@ export interface TempoOptions {
 }
 
 export const TEMPO: TempoOptions = {
-  measure: 0.012, hand: 0.02, drift: 0.015, bend: 0.012, keep: 0.85, gate: 0.3, slowest: 36, fastest: 208,
+  measure: 0.012, hand: 0.02, drift: 0.02, bend: 0.012, keep: 0.85, gate: 0.3, slowest: 36, fastest: 208,
 }
 
 type Row = [number, number, number]

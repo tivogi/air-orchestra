@@ -3,7 +3,8 @@ import { BRONZE, COPPER, DARK_WOOD, FELT, HALL, REED, SILVER, WOOD } from './col
 /**
  * The instruments, drawn from their real proportions. One unit is the height
  * of the drawing, the origin is the middle of its foot, and y grows upwards.
- * Asleep they are an outline; awake they get their colour.
+ * Asleep they are an outline; awake they get their colour and keep the outline,
+ * because dark wood on a dark stage would disappear.
  */
 type G = CanvasRenderingContext2D
 type Pen = (g: G, ink: Ink) => void
@@ -21,6 +22,10 @@ class Ink {
   /** A solid piece. */
   body(path: Path2D, colour: string): void {
     if (this.awake) {
+      this.g.strokeStyle = FELT
+      this.g.lineWidth = this.thin * 1.5
+      this.g.lineJoin = 'round'
+      this.g.stroke(path)
       this.g.fillStyle = colour
       this.g.fill(path)
       return
@@ -39,8 +44,8 @@ class Ink {
     g.lineCap = 'round'
     g.lineJoin = 'round'
     if (this.awake) {
-      g.strokeStyle = HALL
-      g.lineWidth = width + this.thin * 1.6
+      g.strokeStyle = FELT
+      g.lineWidth = width + this.thin * 1.5
       g.stroke(path)
       g.strokeStyle = colour
       g.lineWidth = width
@@ -285,9 +290,10 @@ interface Place { draw: Pen; x: number; y?: number; size: number; turn?: number 
 /** Who sits in each section. Sizes are shares of the height given to the section. */
 const GROUPS: Record<string, Place[]> = {
   violins: [
-    { draw: violin, x: -0.3, y: 0.1, size: 0.86, turn: 0.17 },
-    { draw: violin, x: 0.13, y: 0, size: 0.96, turn: -0.06 },
-    { draw: bow, x: 0.47, y: 0.02, size: 0.92, turn: -0.22 },
+    { draw: violin, x: -0.43, y: 0.12, size: 0.7, turn: 0.15 },
+    { draw: violin, x: -0.1, y: 0, size: 0.76, turn: 0.02 },
+    { draw: violin, x: 0.23, y: 0.1, size: 0.7, turn: -0.13 },
+    { draw: bow, x: 0.43, y: 0.02, size: 0.8, turn: -0.12 },
   ],
   winds: [
     { draw: flute, x: -0.3, y: 0.06, size: 0.88, turn: 0.13 },
@@ -300,12 +306,12 @@ const GROUPS: Record<string, Place[]> = {
     { draw: mallet, x: 0.6, y: 0.5, size: 0.5, turn: 0.75 },
   ],
   brass: [
-    { draw: horn, x: -0.26, y: 0.02, size: 0.82, turn: 0 },
-    { draw: trumpet, x: 0.38, y: 0.17, size: 0.84, turn: 0 },
+    { draw: horn, x: -0.22, y: 0.02, size: 0.8, turn: 0 },
+    { draw: trumpet, x: 0.34, y: 0.22, size: 0.72, turn: 0 },
   ],
   low: [
-    { draw: cello, x: -0.27, y: 0, size: 0.94, turn: 0.07 },
-    { draw: bass, x: 0.26, y: 0.02, size: 1.24, turn: -0.04 },
+    { draw: cello, x: -0.3, y: 0, size: 1.06, turn: 0.07 },
+    { draw: bass, x: 0.27, y: 0.02, size: 1.26, turn: -0.04 },
   ],
 }
 

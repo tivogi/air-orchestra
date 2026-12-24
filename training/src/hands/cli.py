@@ -50,12 +50,15 @@ def main() -> None:
         model.save({k: v for k, v in net.items() if k not in bars}, bars, MODEL)
         print(json.dumps(report(model.read(MODEL), points, kind, names, people), indent=1))
     elif args.step == "evaluate":
-        from hands.evaluate import report
+        from hands.evaluate import best_rule, report
 
         split = "test" if args.open_test else "val"
         hands = data.load(CACHE, split)
         new = data.strangers(CACHE, hands[3], *(("train", "val") if args.open_test else ("train",)))
-        result = {"split": split, **report(model.read(MODEL), *(part[new] for part in hands))}
+        practice = data.load(CACHE, "val") if args.open_test else hands
+        rule = best_rule(practice[0], practice[1], 0.0005)
+        chosen = (part[new] for part in hands)
+        result = {"split": split, **report(model.read(MODEL), *chosen, rule=rule)}
         text = json.dumps(result, indent=1)
         if args.open_test:
             RESULTS.mkdir(parents=True, exist_ok=True)

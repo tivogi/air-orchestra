@@ -14,6 +14,8 @@ export interface Frame {
   baton: Hand | null
   /** The hand that wakes the sections and cuts. */
   other: Hand | null
+  /** The hand that beats time went to touch something. The orchestra goes on alone for a while. */
+  away?: boolean
 }
 
 export type GestureEvent =

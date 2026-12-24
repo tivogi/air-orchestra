@@ -1,71 +1,114 @@
 # Evaluation
 
-Every figure here comes from `docs/evaluation/*.json`, written by the evaluation programs, through `npm run report`. CI fails if the tables and those files disagree. The [protocol](EVALUATION-PROTOCOL.md) was committed before the closed data was opened, and the closed data was opened once.
+Every figure in the tables comes from `docs/evaluation/*.json`, written by the evaluation programs, through `npm run report`. CI fails if the tables and those files disagree. The [protocol](EVALUATION-PROTOCOL.md) says what was decided before looking, and what changed afterwards.
 
 ## The question
 
-A conductor does not press buttons. They promise a beat before it arrives, change their mind, wait, and stop. So the test is not "does something sound when the hand moves", but "does the orchestra play the beats this person conducted, no more and no fewer, at the moment they meant".
+A conductor does not press buttons. They promise a beat before it arrives, change their mind, wait, and stop. So the test is not "does something sound when the hand moves", but "does the orchestra play the beats this person conducted, no more and no fewer, and how long after the hand".
 
-## 1. Exactly the beats that were conducted
+Three players hear the same hands:
 
-Simulated conductors with a known truth: a published model of conducting movement, plus uneven beats, tremor, blur, camera noise and lost pictures. Two other players hear the same hands. One measures the tempo and runs on by itself. The other answers each stroke when it sees it, which is what most demos do.
+- **Ours**, which foresees the landing and prepares the notes for it.
+- **Answers each landing.** It uses our own detector and plays as soon as it has seen the hand land. It is the best simple player we could write.
+- **Runs on.** It measures the tempo and keeps going by itself.
+
+## 1. The beats that were conducted, and when
+
+Simulated conductors with a known truth: a published model of conducting movement, plus uneven beats, tremor, blur, camera noise and lost pictures. Between the movement and the sound there are 160 ms, what a computer with a webcam usually needs. The times are medians, with the 10th and 90th percentiles.
 
 <!-- figures: scenes -->
 
-| Scene | Exactly the beats conducted | Median error | 90% within | First note | Runs on by itself | Answers each stroke |
+| Scene | Exact count | Note after the hand | First note | Answers: exact | Answers: note after | Runs on: exact |
 | --- | --- | --- | --- | --- | --- | --- |
-| Steady | 99.8% (98.6–100.0) | 10 ms | 31 ms | 36 ms | 5.5% | 0.0% |
-| Breathing with the phrase | 99.8% (98.6–100.0) | 12 ms | 50 ms | 33 ms | 4.3% | 0.0% |
-| Slowing down | 100.0% (99.0–100.0) | 9 ms | 36 ms | 37 ms | 21.7% | 0.0% |
-| Speeding up | 100.0% (99.0–100.0) | 18 ms | 64 ms | 28 ms | 6.5% | 0.0% |
-| A sudden new tempo | 99.3% (97.8–99.7) | 11 ms | 56 ms | 25 ms | 13.5% | 0.0% |
-| A hold in the middle | 99.8% (98.6–100.0) | 10 ms | 31 ms | 31 ms | 4.0% | 0.0% |
-| Suddenly very soft | 98.5% (96.8–99.3) | 13 ms | 81 ms | 29 ms | 10.5% | 0.0% |
+| Steady | 99.8% (98.6–100.0) | 127 ms (116–140) | 140 ms | 100.0% (99.0–100.0) | 217 ms (198–245) | 15.5% |
+| Breathing with the phrase | 98.5% (96.8–99.3) | 129 ms (114–149) | 142 ms | 99.5% (98.2–99.9) | 218 ms (199–245) | 8.5% |
+| Slowing down | 100.0% (99.0–100.0) | 126 ms (113–140) | 143 ms | 100.0% (99.0–100.0) | 219 ms (200–247) | 23.7% |
+| Speeding up | 100.0% (99.0–100.0) | 133 ms (117–163) | 139 ms | 100.0% (99.0–100.0) | 221 ms (201–250) | 17.0% |
+| A sudden new tempo | 99.5% (98.2–99.9) | 128 ms (115–150) | 140 ms | 99.8% (98.6–100.0) | 220 ms (199–250) | 20.3% |
+| A hold in the middle | 100.0% (99.0–100.0) | 127 ms (115–140) | 141 ms | 99.8% (98.6–100.0) | 220 ms (200–305) | 1.8% |
+| Suddenly very soft | 99.0% (97.5–99.6) | 129 ms (115–153) | 141 ms | 97.3% (95.1–98.5) | 236 ms (201–279) | 17.7% |
 
 <!-- end -->
 
-The error is the distance between the note and the beat of the hand, after removing the intended delay. The last two columns are the share of exact performances of the other players. They are simple on purpose: they show that the scenes are not easy, not that this is better than the systems in the literature.
+**The count is a tie.** Seeing the landing is enough to count beats. What foreseeing gives is 80 to 90 ms, at any speed of computer:
 
-A sound comes out only if the hand falls. In 60 simulated minutes of hands that rest, scratch and wave, nothing played. The volume heard follows the size of the stroke with a rank correlation of 0.98.
+<!-- figures: delays -->
 
-## 2. Bad cameras
+| From the movement to the sound | Ours: note after the hand | Ours: exact count | Answers: note after | Answers: exact count |
+| --- | --- | --- | --- | --- |
+| 80 ms | 63 ms (46–97) | 98.0% (94.3–99.3) | 140 ms (120–166) | 99.3% (96.3–99.9) |
+| 120 ms | 89 ms (74–112) | 96.7% (92.4–98.6) | 180 ms (160–206) | 99.3% (96.3–99.9) |
+| 160 ms | 129 ms (114–152) | 96.0% (91.5–98.2) | 220 ms (200–246) | 99.3% (96.3–99.9) |
+| 200 ms | 169 ms (154–192) | 96.0% (91.5–98.2) | 260 ms (240–286) | 99.3% (96.3–99.9) |
+| 240 ms | 209 ms (194–232) | 96.0% (91.5–98.2) | 300 ms (280–326) | 99.3% (96.3–99.9) |
+
+<!-- end -->
+
+The simulator and the program place the beat at the same point, the lowest of the stroke, and the settings were chosen with other performances of the same simulator. So this shows that the design works as intended. It does not show that people move like the simulator.
+
+The volume follows the size of the strokes with a rank correlation of 0.95, and a gesture that does not change size does not drift: after 192 equal strokes the volume moved 0.2 dB at most.
+
+## 2. Waiting
+
+A hand that stops, stops the music: in 800 simulated holds nothing sounded. Conductors also sustain a chord by moving, so 400 more holds have a hand that draws small circles, and 87% of them stay silent until the next beat. A player that runs on plays four notes in each.
+
+If the hand leaves the picture, the orchestra trusts it for two seconds and then waits. In that time it plays a median of 4 notes, and 6 at most. **So "no fall, no note" is the rule for a hand that can be seen, and not for one that cannot.**
+
+## 3. Hands that are not conducting
+
+Before the music starts, people wave, scratch their heads and touch their glasses.
+
+<!-- figures: idle -->
+
+| Movement | Performances with no note | Most notes heard |
+| --- | --- | --- |
+| Resting | 100.0% | 0 |
+| Waving | 0.0% | 1 |
+| Scratching their head | 0.0% | 1 |
+| Adjusting their glasses | 0.0% | 2 |
+
+<!-- end -->
+
+One rise and one fall are an upbeat, and there is nothing else to tell them apart. What the program guarantees is that after that note it waits.
+
+## 4. Bad cameras
 
 <!-- figures: webcams -->
 
-| Camera | Exactly the beats conducted | Median error | 90% within |
-| --- | --- | --- | --- |
-| 60 pictures per second | 100.0% (97.5–100.0) | 12 ms | 47 ms |
-| 30 pictures per second | 100.0% (97.5–100.0) | 13 ms | 50 ms |
-| 15 pictures per second | 90.7% (84.9–94.4) | 21 ms | 89 ms |
-| Twice the noise | 90.0% (84.2–93.8) | 21 ms | 230 ms |
-| One picture in ten lost | 99.3% (96.3–99.9) | 14 ms | 65 ms |
+| Camera | Exact count | Note after the hand |
+| --- | --- | --- |
+| 60 pictures per second | 100.0% (97.5–100.0) | 131 ms (116–147) |
+| 30 pictures per second | 99.3% (96.3–99.9) | 129 ms (114–149) |
+| 15 pictures per second | 91.3% (85.7–94.9) | 124 ms (102–186) |
+| Twice the noise | 96.0% (91.5–98.2) | 132 ms (110–174) |
+| One picture in ten lost | 96.7% (92.4–98.6) | 130 ms (111–158) |
 
 <!-- end -->
 
-At 15 pictures per second one performance in ten gains or loses a beat. That is the honest limit of a slow webcam in a dark room.
+At 15 pictures per second about one performance in ten gains or loses a beat. That is the honest limit of a slow webcam in a dark room.
 
-## 3. Real conductors
+## 5. Professional conductors
 
-Skeletons of the Conductor Motion Dataset. Settings were chosen with Abbado, Bernstein and Dudamel. Haitink and Mehta stayed closed until the end.
+27 minutes of skeletons of Haitink and Mehta, from the Conductor Motion Dataset. Settings were chosen with Abbado, Bernstein and Dudamel. F1 joins two questions: how many landings got a note, and how many notes fell on a landing. "There" means within 120 ms of the delay that each player usually keeps, so nobody is punished for being late by a constant amount. The column "by chance" moves the same notes to random places of the same recording.
 
 <!-- figures: conductors -->
 
-| Player | Strokes with a note | Notes on a stroke | Median distance | 90% within |
-| --- | --- | --- | --- | --- |
-| Ours, 150 ms ahead | 80.0% (77.7–82.1) | 65.6% (63.2–67.9) | 18 ms | 73 ms |
-| Ours, 50 ms ahead | 58.8% (56.1–61.5) | 46.0% (43.6–48.4) | 71 ms | 108 ms |
-| Runs on by itself | 18.6% (16.5–20.8) | 27.1% (24.3–30.2) | 57 ms | 103 ms |
-| Answers each stroke | 81.6% (79.4–83.6) | 38.8% (37.0–40.7) | 33 ms | 78 ms |
-| Ours, Haitink only | 78.8% (75.8–81.6) | 63.9% (60.8–66.9) | 23 ms | 75 ms |
-| Ours, Mehta only | 81.6% (78.0–84.6) | 68.1% (64.4–71.6) | 14 ms | 70 ms |
+| Player | Agreement (F1) within 120 ms | Landings with a note | Notes on a landing | By chance | F1 within 70 ms | Note after the hand |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ours, `?lead=conductor` | 0.73 (0.69–0.76) | 79.3% | 67.5% | 0.23 | 0.64 | 215 ms |
+| Ours, as a visitor | 0.51 (0.48–0.55) | 56.3% | 47.3% | 0.23 | 0.26 | 117 ms |
+| Answers each landing | 0.74 (0.70–0.78) | 84.5% | 66.2% | 0.24 | 0.70 | 238 ms |
+| Runs on by itself | 0.44 (0.40–0.49) | 45.4% | 43.4% | 0.21 | 0.30 | 111 ms |
 
 <!-- end -->
 
-**What this found.** With the same program, following Haitink and Mehta goes from 59% to 80% of their strokes by changing one number: how far ahead of the music the hand is expected to be. Professional conductors move 152 ± 17 ms ahead of the beat and other people 52 ± 26 ms ([Lee, Wolf and Borchers, 2005](https://doi.org/10.1145/1054972.1055073)). Those 100 ms are time to think. With them, the program can wait and see the stroke fall. Without them, it has to guess.
+**What this found.** Foreseeing does not work with professionals. Their strokes are small and full of movements that are not beats, and a prediction that has to be made early is often wrong. That is why the setting for conductors is different: it waits for the landing. With it, ours agrees as much as the player that answers, and sounds a little earlier.
 
-**How to read it.** There are no beats marked by musicians here. A "stroke" is where the hand lands according to a filter that sees the whole recording, and conductors also subdivide, breathe and shape phrases with their hands. That is why "notes on a stroke" is lower: some notes fall on beats the hand did not mark. The player that answers everything touches as many strokes, by playing 72% more notes, most of them on nothing.
+It makes sense for them because trained conductors expect the sound later: 152 ± 17 ms after the hand, and other people 52 ± 26 ms ([Lee, Wolf and Borchers, 2005](https://doi.org/10.1145/1054972.1055073)). Those figures come from people conducting along to a fixed recording, which is not the same as an orchestra that follows them.
 
-## 4. The fist
+**How to read it.** No musician marked the beats here. A "landing" is where the hand arrives according to a filter that sees the whole recording, and conductors subdivide, breathe and shape phrases. Nobody could score 1.00.
+
+## 6. The fist
 
 A small network of 16 hidden units, 6 KB, that reads the 21 points of the hand. Trained and tuned on other people.
 
@@ -76,26 +119,44 @@ A small network of 16 hidden units, 6 KB, that reads the 21 points of the hand. 
 | Fist | 0.9987 | 0.9889 | 97.4% | 0.489 |
 | Open hand | 0.9996 | 0.9971 | 99.6% | 5.161 |
 | Fist, with the usual rule | 0.9528 | 0.1922 |  |  |
+| Fist, with the best rule we found | 0.9807 | 0.3876 | 0.1% | 0.377 |
 | Fist, points shaken by 2% of the hand | 0.9986 |  | 97.0% | 0.545 |
 | Fist, points shaken by 5% of the hand | 0.9977 |  | 90.8% | 1.519 |
 | Fist, points shaken by 10% of the hand | 0.9802 |  | 67.2% | 6.788 |
 
 <!-- end -->
 
-The usual rule compares fingertips and knuckles. It orders hands well (0.953) but, as fists are rare, most of its alarms would be false: its PR-AUC is 0.19. The gesture most often taken for a fist is pointing at the camera, at about 1 in 100.
+The usual rule averages the distance from fingertips to wrist. The best rule we found asks for the longest finger instead, and tries several proportions of the picture, because the data does not give them. It orders hands much better, but at the number of false alarms that the page can tolerate it catches almost no fist.
 
-**A correction.** HaGRIDv2 says that people do not repeat between its splits, and two do: 12 of the 201,131 test hands belonged to people seen in training. A test written afterwards found it. They were taken out and the figures computed again, without touching the classifier. The rows of the fist and the open hand stayed the same in every digit shown here. The shaken rows moved by up to 0.1 false alarms per 1,000, because the tremor is random.
+The gesture most often taken for a fist is pointing at the camera, at about 1 in 100. **These are photographs.** Nobody has measured the fist on video of people conducting, where the same hand also points at sections. The shaken rows imitate that a little, and a fist must last 0.12 seconds to count.
 
-These points come from photographs, found by the same detector the page uses. Video is blurrier, which is what the shaken rows imitate. On top of this, a fist must last 0.12 seconds to count.
+## 7. In a real browser
 
-## 5. In a real browser
+`npm run e2e` opens the built page in Chromium with a filmed hand in place of the camera, beating 100 per minute with a pause. With the graphics card turned off, the page reads between 98 and 100 per minute, waits in the pause, and takes 72 ms from the picture to the answer. An earlier version, on a Radeon RX 580, took 30 ms. The camera's own delay is not included, because the browser does not report it.
 
-`npm run e2e` opens the built page in Chromium with a filmed hand in place of the camera, beating 100 per minute with a pause. On a Radeon RX 580, the page shows 100 per minute, waits in the pause, and takes 30 ms from the picture to the answer. That number is from one computer, and it does not include the camera's own delay, which the browser does not report.
+The same test counts the notes that reached the sound card after their moment: none of 124 with the mouse.
+
+## Corrections
+
+The first version of this document made claims that did not survive an independent review. What changed:
+
+| Then | Problem | Now |
+|---|---|---|
+| "A player that answers each stroke plays the exact count in 0% of performances" | That player had no filter against noise. It was a bad opponent | A fair one, that counts as well as ours |
+| "A note on 80% of the strokes of Haitink and Mehta, median 18 ms away" | It was the setting for conductors, and only half of the measure. The usual setting gave 59%. The distance was to the hand plus 150 ms | Both settings, F1, chance and the time after the hand |
+| "Median error 9 to 18 ms" | Also measured from a displaced beat, and the page played later than the evaluation said: each recording takes about 45 ms to speak, and that was not discounted | Time from the hand to the sound, with the attack of every recording inside the budget |
+| "In 60 minutes of hands that rest, scratch and wave, nothing played" | Only resting had been tested | Section 3 |
+| A steady gesture kept its volume | It got up to 11.6 dB louder in 192 strokes | 0.2 dB |
+| The usual rule for the fist, PR-AUC 0.19 | A better one is easy to write | Both are in the table |
+
+To fix this the gestures were changed, with the practice conductors, and the closed ones were opened **a second time**. The figures of Haitink and Mehta are therefore not as clean as the first time: the settings were not chosen with them, but the review that led to the change had seen them.
+
+One more, from before the review. HaGRIDv2 says that people do not repeat between its splits, and two do: 12 of the 201,131 test hands belonged to people seen in training. They were taken out and the figures computed again without touching the classifier. The rows of the fist and the open hand did not change in any digit shown here.
 
 ## What is not proven
 
 - **Nobody measured whether it feels good.** That needs people, and it is the test that matters most.
-- The simulator and the program both place the beat at the lowest point of the stroke. Finding it is a weak claim. Starting with one upbeat, waiting, holding and starting again are the strong ones.
+- The time from a real hand to a real loudspeaker was calculated, not recorded with a microphone.
 - One piece, in 4/4, with a clear pulse.
 
 ## Repeat it

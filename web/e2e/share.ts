@@ -4,7 +4,7 @@ import { preview } from 'vite'
 
 const path = (file: string) => new URL(file, import.meta.url).pathname.slice(process.platform === 'win32' ? 1 : 0)
 const server = await preview({ preview: { port: 5192, strictPort: true } })
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--autoplay-policy=no-user-gesture-required'] })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--autoplay-policy=no-user-gesture-required', '--disable-gpu'] })
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } })
 await page.goto('http://localhost:5192/?l=en')
 await page.locator('#pointer').click()
@@ -16,12 +16,12 @@ await page.evaluate(async () => {
   for (;;) {
     const beat = (performance.now() - start) / 520
     if (beat > 11.62) break
-    dispatchEvent(new PointerEvent('pointermove', { clientX: 790 + 26 * Math.sin(beat * Math.PI), clientY: 330 - (150 + beat * 4) * Math.abs(Math.sin(beat * Math.PI)) }))
+    dispatchEvent(new PointerEvent('pointermove', { clientX: 790 + 26 * Math.sin(beat * Math.PI), clientY: 352 - (150 + beat * 4) * Math.abs(Math.sin(beat * Math.PI)) }))
     await new Promise(requestAnimationFrame)
   }
   const title = document.querySelector('h1')!
   document.body.append(title)
-  for (const s of ['.playing', '.languages']) document.querySelector(s)!.remove()
+  for (const s of ['.playing', '.top']) document.querySelector(s)!.remove()
   Object.assign(title.style, { position: 'fixed', left: '43px', top: '26px', font: '700 66px/1 "Old Standard TT"', letterSpacing: '-.02em' })
 })
 await page.screenshot({ path: path('../public/share.png') })
