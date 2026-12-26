@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Air Orchestra</title>
-<meta name="description" content="Conduct Beethoven's Ninth with your hands in front of the webcam. The orchestra follows your beat, and waits when you hold still.">
+<meta name="description" content="Move your hand as if you were bouncing a ball and an orchestra plays the Ode to Joy with you. Hold still, and it waits.">
 <meta name="theme-color" content="#35153f">
 <meta property="og:title" content="The orchestra follows your hands">
-<meta property="og:description" content="Conduct Beethoven's Ninth in front of your webcam. Hold still, and they wait for you.">
+<meta property="og:description" content="Move your hand as if you were bouncing a ball and they play the Ode to Joy. Hold still, and they wait for you.">
 <meta property="og:image" content="%SITE%/share.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -39,8 +39,16 @@
 
   <section class="playing" aria-labelledby="direction">
     <p class="tempo" id="tempo" aria-hidden="true"></p>
-    <p class="direction" id="direction" role="status" tabindex="-1"></p>
+    <div class="coach">
+      <p class="direction" id="direction" role="status" tabindex="-1"></p>
+      <p class="why" id="why" role="status"></p>
+      <div class="steps" id="steps" hidden>
+        <span class="notes" id="notes" role="img"></span>
+        <button id="skip" data-w="skip"></button>
+      </div>
+    </div>
     <div class="desk">
+      <button id="learn" data-w="learn"></button>
       <button id="pause" data-w="pause"></button>
       <button id="mute" data-w="mute"></button>
       <button id="leave" data-w="leave"></button>
@@ -80,14 +88,17 @@
     <h3 data-w="measured"></h3>
     <p id="measured" data-w="measuredText"></p>
     <h3 data-w="musicians"></h3>
+    <label class="choice"><input type="checkbox" id="exact"><span><b data-w="exact"></b><small data-w="exactLine"></small></span></label>
     <label class="choice"><input type="checkbox" id="two"><span><b data-w="inTwo"></b><small data-w="inTwoLine"></small></span></label>
     <label class="choice"><input type="checkbox" id="behind"><span><b data-w="behind"></b><small data-w="behindLine"></small></span></label>
+    <p data-w="names"></p>
     <h3 data-w="keyboard"></h3>
     <dl class="keys">
       <div><dt data-w="space"></dt><dd data-w="keysBeat"></dd></div>
       <div><dt>↑ ↓</dt><dd data-w="keysLevel"></dd></div>
       <div><dt>1–5</dt><dd data-w="keysCall"></dd></div>
       <div><dt>C</dt><dd data-w="keysCut"></dd></div>
+      <div><dt>L</dt><dd data-w="learn"></dd></div>
       <div><dt>P</dt><dd data-w="keysPause"></dd></div>
       <div><dt>M</dt><dd data-w="keysMute"></dd></div>
       <div><dt>Esc</dt><dd data-w="keysLeave"></dd></div>

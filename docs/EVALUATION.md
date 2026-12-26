@@ -136,6 +136,30 @@ The gesture most often taken for a fist is pointing at the camera, at about 1 in
 
 The same test counts the notes that reached the sound card after their moment: none of 124 with the mouse.
 
+## 8. Forgiving
+
+Everything above was measured with the orchestra following the hand to the letter. Since 2026-12-25 that is an option, and by default the page forgives: while the hand moves, up to two beats go by without a stroke. The figures above were not measured again, and they do not describe the default.
+
+This table compares both modes with 400 simulated people who do it badly on purpose: forty beats whose length wanders by 9%, one stroke in seventeen that is almost nothing, one in twenty-five that comes late, then a stop of four seconds and four beats more. The settings were chosen with other 200.
+
+<!-- figures: beginners -->
+
+|  | To the letter | Forgiving, the default |
+| --- | --- | --- |
+| Times per minute that the music stops although the hand goes on | 6.6 | 1.6 |
+| Share of that time that the music is stopped | 5.7% | 1.5% |
+| Notes played of more or of less, of 40 | 2.6 | 1.8 |
+| Notes after the hand stops, on average and at most | 0.04 and 1 | 0.10 and 2 |
+| It starts again when the hand does | 100.0% (99.0–100.0) | 100.0% (99.0–100.0) |
+| It waits when the hand really stops | 100.0% (99.0–100.0) | 100.0% (99.0–100.0) |
+| Exact count with a clean hand | 99.8% (98.6–100.0) | 93.2% (90.4–95.3) |
+
+<!-- end -->
+
+It interrupts the music less, and it costs something: with a clean hand it may add a note where the hand stops, because at that moment it still looks like it is moving. That is why musicians can turn it off, and why it is off when they choose to hear the sound after the gesture.
+
+We chose how clumsy these hands are. Nobody has filmed beginners in front of this page, so the table says which mode forgives more, not how a real person will do.
+
 ## Corrections
 
 The first version of this document made claims that did not survive an independent review. What changed:
@@ -155,7 +179,7 @@ One more, from before the review. HaGRIDv2 says that people do not repeat betwee
 
 ## What is not proven
 
-- **Nobody measured whether it feels good.** That needs people, and it is the test that matters most.
+- **Nobody measured whether it feels good, or how long a person takes to learn it.** That needs people, and it is the test that matters most.
 - The time from a real hand to a real loudspeaker was calculated, not recorded with a microphone.
 - One piece, in 4/4, with a clear pulse.
 
@@ -165,6 +189,7 @@ One more, from before the review. HaGRIDv2 says that people do not repeat betwee
 cd web
 npm ci
 npm run bench                    # simulated conductors, new performances
+node bench/beginners.ts          # clumsy hands, both ways of following
 npm run report -- --check        # the documents match the results
 cd ../training
 uv run hands fetch               # HaGRIDv2 points, 719 MB

@@ -82,6 +82,7 @@ export class Maestro {
     }
     this.podium.seen(time, baton !== null && !away)
     if (baton) this.readBaton(time, 1 - baton.y, away, events)
+    this.podium.moves(baton !== null && !away && !this.reader.resting(time))
     this.readOther(time, other, events)
 
     const slices = this.podium.advance(time)

@@ -16,6 +16,23 @@ export const PERIOD = 0.6
 const BEATS = 14
 const STILL = 2.4
 
+/** A room at night: a camera that works and shows nothing. */
+export async function darkCamera(browser: Browser, folder: URL): Promise<string> {
+  await mkdir(folder, { recursive: true })
+  const target = new URL('dark.mjpeg', folder)
+  const page = await browser.newPage()
+  const picture = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 480 })
+    const g = canvas.getContext('2d')!
+    g.fillStyle = '#0c0b0e'
+    g.fillRect(0, 0, 640, 480)
+    return canvas.toDataURL('image/jpeg', 0.92).split(',')[1]!
+  })
+  await page.close()
+  await writeFile(target, Buffer.concat(Array.from({ length: FPS }, () => Buffer.from(picture, 'base64'))))
+  return target.pathname.slice(process.platform === 'win32' ? 1 : 0)
+}
+
 export async function fakeCamera(browser: Browser, folder: URL): Promise<string> {
   await mkdir(folder, { recursive: true })
   const target = new URL('conductor.mjpeg', folder)

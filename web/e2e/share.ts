@@ -3,10 +3,13 @@ import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 
 const path = (file: string) => new URL(file, import.meta.url).pathname.slice(process.platform === 'win32' ? 1 : 0)
-const server = await preview({ preview: { port: 5192, strictPort: true } })
+const PORT = Number(process.env.PORT ?? 5192)
+const server = await preview({ preview: { port: PORT, strictPort: true } })
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--autoplay-policy=no-user-gesture-required', '--disable-gpu'] })
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } })
-await page.goto('http://localhost:5192/?l=en')
+// Somebody who already had the lesson: only the orchestra.
+await page.addInitScript(() => localStorage.setItem('lesson', 'done'))
+await page.goto(`http://localhost:${PORT}/?l=en`)
 await page.locator('#pointer').click()
 await page.waitForSelector('body[data-act=playing]')
 await page.evaluate(async () => {

@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 
-const PORT = 5191
+const PORT = Number(process.env.PORT ?? 5191)
 const folder = new URL('./out/', import.meta.url)
 await mkdir(folder, { recursive: true })
 const file = (name: string) => new URL(`${name}.png`, folder).pathname.slice(process.platform === 'win32' ? 1 : 0)
@@ -15,6 +15,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || 
 await Promise.all(sizes.map(async ([name, width, height, l]) => {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: name !== 'laptop', isMobile: name !== 'laptop' })
   const page = await context.newPage()
+  await page.addInitScript(() => localStorage.setItem('lesson', 'done'))
   await page.goto(`http://localhost:${PORT}/?l=${l}`)
   await page.waitForTimeout(700)
   await page.screenshot({ path: file(`${name}-1`) })

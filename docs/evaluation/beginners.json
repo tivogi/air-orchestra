@@ -1,0 +1,62 @@
+{
+ "conductors": "new",
+ "first_seed": 30001,
+ "performances": 400,
+ "beats": 40,
+ "to_the_letter": {
+  "stops_per_minute": 6.6,
+  "time_stopped": 0.057,
+  "beats_off": 2.6,
+  "uneven": 0.106,
+  "notes_after_stopping": {
+   "mean": 0.04,
+   "most": 1
+  },
+  "waits": {
+   "share": 1,
+   "from": 0.99,
+   "to": 1,
+   "of": 400
+  },
+  "starts_again": {
+   "share": 1,
+   "from": 0.99,
+   "to": 1,
+   "of": 400
+  },
+  "exact_with_a_clean_hand": {
+   "share": 0.998,
+   "from": 0.986,
+   "to": 1,
+   "of": 400
+  }
+ },
+ "forgiving": {
+  "stops_per_minute": 1.6,
+  "time_stopped": 0.015,
+  "beats_off": 1.8,
+  "uneven": 0.101,
+  "notes_after_stopping": {
+   "mean": 0.1,
+   "most": 2
+  },
+  "waits": {
+   "share": 1,
+   "from": 0.99,
+   "to": 1,
+   "of": 400
+  },
+  "starts_again": {
+   "share": 1,
+   "from": 0.99,
+   "to": 1,
+   "of": 400
+  },
+  "exact_with_a_clean_hand": {
+   "share": 0.932,
+   "from": 0.904,
+   "to": 0.953,
+   "of": 400
+  }
+ }
+}

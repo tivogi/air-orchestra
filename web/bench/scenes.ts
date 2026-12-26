@@ -47,6 +47,23 @@ export const SWAYING = (r: Random): Part[] => {
   return [start, { do: 'beats', bpm: many(9, () => bpm) }, { do: 'rest', seconds: 5, sway: 0.03 }, { do: 'beats', bpm: many(6, () => bpm) }]
 }
 
+/** Beats before the stop of a clumsy performance, and seconds that it lasts. */
+export const CLUMSY_BEATS = 40
+export const CLUMSY_STOP = 4
+/**
+ * Somebody who never did this: the beat wanders, one stroke in seventeen is
+ * almost nothing, and one in twenty-five comes late. These shares are ours:
+ * nobody has counted yet what beginners do in front of this page.
+ */
+export const CLUMSY = (r: Random): Part[] => {
+  const pace = r.between(64, 116)
+  const usual = r.between(0.09, 0.24)
+  const stroke = () => (r.unit() < 0.06 ? 0.12 : Math.exp(r.bell() * 0.3))
+  const beat = () => pace * Math.exp(r.bell() * 0.09) * (r.unit() < 0.04 ? 0.62 : 1)
+  const some = (n: number): Part => ({ do: 'beats', bpm: many(n, beat), size: many(n, (i) => usual * (i ? stroke() : 1)) })
+  return [start, some(CLUMSY_BEATS), { do: 'rest', seconds: CLUMSY_STOP }, some(4)]
+}
+
 /** Things people do in front of a camera before they conduct. Nothing should sound. */
 export const IDLE: Record<string, (random: Random) => Performance['frames']> = {
   resting: (r) => film(r, moving(r, []), 8),

@@ -1,26 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { perform, type Part } from '../src/ghost/conducting.ts'
 import { Band } from '../src/audio/band.ts'
-import { Concert, type Hall, type View } from '../src/concert.ts'
+import { Concert, type View } from '../src/concert.ts'
 import { VISITOR } from '../src/gestures/podium.ts'
 import { ODE, SECTIONS } from '../src/score/score.ts'
-
-/** An orchestra that only writes down what it was asked. */
-class Paper implements Hall {
-  readonly attack = 0.05
-  notes: { section: string; instrument: string; midi: number; from: number; to: number | null }[] = []
-  levels: number[] = []
-  fronts: (string | null)[] = []
-  claps = 0
-  play(section: string, instrument: string, midi: number, from: number) {
-    const note = { section, instrument, midi, from, to: null as number | null }
-    this.notes.push(note)
-    return { release: (time: number) => void (note.to ??= time) }
-  }
-  level(value: number) { this.levels.push(value) }
-  feature(section: string | null) { this.fronts.push(section) }
-  clap() { this.claps++ }
-}
+import { Paper } from './paper.ts'
 
 const beats = (n: number, bpm = 100): Part => ({ do: 'beats', bpm: Array.from({ length: n }, () => bpm) })
 const rest = (seconds: number): Part => ({ do: 'rest', seconds })

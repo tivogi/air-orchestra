@@ -3,10 +3,12 @@ import { writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 
-const server = await preview({ preview: { port: 5193, strictPort: true } })
+const PORT = Number(process.env.PORT ?? 5193)
+const server = await preview({ preview: { port: PORT, strictPort: true } })
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--autoplay-policy=no-user-gesture-required', '--disable-gpu'] })
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
-await page.goto('http://localhost:5193/?l=en')
+await page.addInitScript(() => localStorage.setItem('lesson', 'done'))
+await page.goto(`http://localhost:${PORT}/?l=en`)
 await page.locator('#pointer').click()
 await page.waitForSelector('body[data-act=playing]')
 await page.evaluate(async () => {
@@ -17,10 +19,10 @@ await page.evaluate(async () => {
     // Softer in the second phrase, and louder and louder to the end.
     if (beat === 18 || beat === 34 || beat === 36) key('ArrowDown')
     if (beat === 66 || beat === 100 || beat === 128 || beat === 150) key('ArrowUp')
-    if (beat === 28) call('Woodwinds')
+    if (beat === 28) call('Flutes')
     if (beat === 44) call('Violins')
-    if (beat === 76) call('Timpani')
-    if (beat === 92) call('Brass')
+    if (beat === 76) call('Drums')
+    if (beat === 92) call('Trumpets')
     const phrase = 395 + 75 * Math.cos((beat / 16) * 2 * Math.PI)
     const waits = beat === 60 ? 1900 : beat === 124 ? 2600 : 0
     await new Promise((r) => setTimeout(r, phrase + waits + (beat > 178 ? (beat - 178) * 26 : 0)))

@@ -23,6 +23,7 @@ await Promise.all(sizes.split(',').map(async (s) => {
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log(s, m.text()))
   page.on('pageerror', (e) => console.log(s, e.message))
   const shot = (part: string) => page.screenshot({ path: `e2e/out/${s.replace('@', '-at-')}-${part}.png` })
+  await page.addInitScript(() => localStorage.setItem('lesson', 'done'))
   await page.goto(`${site}/?l=${l}`)
   await page.waitForTimeout(900)
   if (wanted.includes('lobby')) await shot('lobby')

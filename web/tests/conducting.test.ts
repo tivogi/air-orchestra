@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { perform, type Part } from '../src/ghost/conducting.ts'
 import { listen } from '../bench/listen.ts'
-import { SCENES } from '../bench/scenes.ts'
+import { CLUMSY, CLUMSY_BEATS, SCENES } from '../bench/scenes.ts'
 import { Maestro } from '../src/gestures/maestro.ts'
-import { CONDUCTOR, VISITOR, timing, type Manner } from '../src/gestures/podium.ts'
+import { BEGINNER, CONDUCTOR, VISITOR, timing, type Manner } from '../src/gestures/podium.ts'
 import type { Frame, GestureEvent } from '../src/gestures/types.ts'
 
 const SEEDS = [1, 2, 3, 4, 5]
@@ -87,6 +87,47 @@ describe('what the reviewers broke', () => {
     const p = perform(4, () => [rest(1), beats(8, 80), { do: 'rest', seconds: 5, sway: 0.03 }, beats(4, 80)])
     const [hold] = p.holds.filter((h) => h.from > 1.5)
     expect(listen(p).sounded.filter((t) => t > hold!.from + 0.3 && t < hold!.to)).toEqual([])
+  })
+})
+
+describe('for whoever never did this', () => {
+  const rest = (seconds: number): Part => ({ do: 'rest', seconds })
+  /** Seconds between the notes, from the third one. */
+  const gaps = (sounded: number[]) => sounded.slice(3).map((t, i) => t - sounded[i + 2]!)
+
+  it('does not leave the music hanging at each clumsy stroke', () => {
+    const waits = (manner: Manner) => [...Array(20).keys()].reduce((sum, seed) => {
+      const p = perform(seed + 1, CLUMSY)
+      return sum + listen(p, timing(manner)).waits.filter((w) => w.from > p.strokes[1]!.to && w.from < p.strokes[CLUMSY_BEATS - 1]!.to).length
+    }, 0)
+    expect(waits(VISITOR)).toBeGreaterThan(2 * waits(BEGINNER))
+  })
+
+  it('a hand that stops still stops the orchestra', () => {
+    for (const seed of SEEDS) {
+      const p = perform(seed, () => [rest(1), beats(10, 90), rest(5), beats(4, 90)])
+      const [hold] = p.holds.filter((h) => h.from > 1.5)
+      const { sounded } = listen(p, timing(BEGINNER))
+      expect(sounded.filter((t) => t > hold!.from + 1.6 && t < hold!.to)).toEqual([])
+      expect(sounded.some((t) => t > hold!.to)).toBe(true)
+    }
+  })
+
+  it('forgives two beats, not a whole phrase', () => {
+    const p = perform(3, () => [rest(1), beats(10, 90), { do: 'rest', seconds: 8, sway: 0.03 }])
+    const after = listen(p, timing(BEGINNER)).sounded.filter((t) => t > p.strokes[9]!.to + 0.3)
+    expect(after.length).toBeLessThanOrEqual(2)
+  })
+
+  it('does not play twice the beat of a hand that arrives late', () => {
+    // Every stroke at its time except one, half a beat late, and the rest after it.
+    for (const seed of SEEDS) {
+      const bpm = Array.from({ length: 20 }, (_, i) => (i === 10 ? 58 : 90))
+      const p = perform(seed, () => [rest(1), { do: 'beats', bpm }])
+      const { sounded } = listen(p, timing(BEGINNER))
+      expect(Math.abs(sounded.filter((t) => t < p.strokes.at(-1)!.to + 0.3).length - 20)).toBeLessThanOrEqual(1)
+      expect(Math.min(...gaps(sounded))).toBeGreaterThan(0.3)
+    }
   })
 })
 

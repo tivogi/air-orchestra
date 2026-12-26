@@ -5,12 +5,16 @@ import type { Seen } from './assign.ts'
 export type Ask = { type: 'start'; base: string } | { type: 'look'; picture: ImageBitmap; time: number }
 export type Answer =
   | { type: 'ready'; with: 'GPU' | 'CPU' }
-  | { type: 'hands'; time: number; seen: Seen[] }
+  | { type: 'hands'; time: number; seen: Seen[]; light: number }
   | { type: 'failed'; why: string }
 
 let finder: HandLandmarker | null = null
 let engine: 'GPU' | 'CPU' = 'GPU'
 let clock = 0
+let pictures = 0
+let light = 1
+/** Twelve dots are enough to know whether somebody has to turn on a lamp. */
+const dots = new OffscreenCanvas(4, 3).getContext('2d', { willReadFrequently: true })
 
 /** A graphics card slower than this, in milliseconds per picture, is worse than the processor. */
 const SLOW = 60
@@ -49,8 +53,9 @@ self.onmessage = async ({ data }: MessageEvent<Ask>) => {
     clock = Math.max(clock + 1, Math.round(data.time * 1000))
     const start = performance.now()
     const result = finder.detectForVideo(data.picture, clock)
+    if (pictures++ % 15 === 0) light = brightness(data.picture)
     data.picture.close()
-    say({ type: 'hands', time: data.time, seen: read(result) })
+    say({ type: 'hands', time: data.time, seen: read(result), light })
     if (engine === 'GPU' && looked < ENOUGH && ++looked > WARM) {
       spent += performance.now() - start
       if (looked === ENOUGH && spent / (ENOUGH - WARM) > SLOW) {
@@ -75,6 +80,15 @@ function read(result: HandLandmarkerResult): Seen[] {
       sure: name?.score ?? 0.5,
     }
   })
+}
+
+function brightness(picture: ImageBitmap): number {
+  if (!dots) return 1
+  dots.drawImage(picture, 0, 0, 4, 3)
+  const { data } = dots.getImageData(0, 0, 4, 3)
+  let sum = 0
+  for (let i = 0; i < data.length; i += 4) sum += 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!
+  return sum / (data.length / 4) / 255
 }
 
 const say = (answer: Answer) => self.postMessage(answer)

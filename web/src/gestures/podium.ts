@@ -16,6 +16,8 @@ export interface PodiumOptions {
   lead: number
   /** Seconds the music goes on by itself when the hand is out of sight. */
   coast: number
+  /** Beats the music goes on by itself when the hand moves and no stroke is understood. */
+  forgives: number
 }
 
 /** How somebody moves with respect to the sound they want. */
@@ -25,6 +27,7 @@ export interface Manner {
   /** The beat is decided this long before the landing. Below zero, only once the hand has been seen to land. */
   early: number
   coast: number
+  forgives?: number
 }
 
 /**
@@ -35,12 +38,17 @@ export interface Manner {
  */
 export const VISITOR: Manner = { expects: 0.05, early: 0.05, coast: 2 }
 export const CONDUCTOR: Manner = { expects: 0.15, early: -0.05, coast: 2 }
+/**
+ * Somebody who never did this. A stroke that is late, too small or crooked does
+ * not stop the orchestra while the hand keeps moving. A still hand does.
+ */
+export const BEGINNER: Manner = { ...VISITOR, forgives: 2 }
 
 /** What a computer with a webcam usually needs from a movement to the sound that was prepared for it. */
 export const WEBCAM = 0.16
 
 export function timing(manner: Manner, ahead = WEBCAM): PodiumOptions {
-  return { ahead, lead: Math.max(manner.expects, ahead - manner.early), coast: manner.coast }
+  return { ahead, lead: Math.max(manner.expects, ahead - manner.early), coast: manner.coast, forgives: manner.forgives ?? 0 }
 }
 
 export type Mood = 'waiting' | 'preparing' | 'playing' | 'holding' | 'silent'
@@ -79,6 +87,10 @@ export class Podium {
   private decided = 0
   private lostAt: number | null = null
   private backAt: number | null = null
+  /** The hand moves, whether or not a stroke is understood. */
+  private restless = false
+  /** Beats that went by without a stroke since the last one. */
+  private forgiven = 0
   /** Size of the strokes this person is making. */
   private usual = 0
   mood: Mood = 'waiting'
@@ -146,6 +158,11 @@ export class Podium {
     }
   }
 
+  /** The hand is moving, or resting. Only whoever forgives needs to know. */
+  moves(restless: boolean): void {
+    this.restless = restless
+  }
+
   /** Decides the sound until `now + ahead`. */
   advance(now: number): Slice[] {
     const horizon = now + this.options.ahead
@@ -163,6 +180,7 @@ export class Podium {
         slices.push({ from: this.position, to: next, start: this.decided, end })
         this.position = next
         this.decided = end
+        this.forgiven = this.promise === null ? this.forgiven + 1 : 0
         this.promise = null
         this.soundedAt = end
         this.mood = 'playing'
@@ -186,7 +204,8 @@ export class Podium {
   private when(next: number, now: number): number | null {
     if (this.promise !== null && next >= this.promised) return this.promise + this.options.lead
     const alone = this.lostAt !== null && now - this.lostAt < this.options.coast && this.mood !== 'holding'
-    return alone ? Math.max(this.turn(), this.decided) : null
+    const forgives = this.restless && this.mood === 'playing' && this.forgiven < this.options.forgives
+    return alone || forgives ? Math.max(this.turn(), this.decided) : null
   }
 
   /** When the next beat would come if nothing changed. */
@@ -208,6 +227,7 @@ export class Podium {
     }
     const byHand = this.lastIctus + (top - this.lastIctus) / this.lift
     if (byHand - this.lastIctus < 0.55 * this.period) return // too soon: a rebound, not a beat
+    if (this.late(byHand)) return
     this.promise = this.settle(byHand, 1)
     this.promised = this.nextBeat()
   }
@@ -222,6 +242,11 @@ export class Podium {
     } else {
       this.promise = this.settle(ictus, done)
     }
+  }
+
+  /** This stroke is the one of a beat that already went by without it. */
+  private late(ictus: number): boolean {
+    return this.options.forgives > 0 && this.forgiven > 0 && ictus + this.options.lead - this.soundedAt < 0.5 * this.period
   }
 
   /** Close to the clock, believe the clock. Far from it, the hand has changed its mind. */
@@ -261,6 +286,7 @@ export class Podium {
       this.clock.hear(ictus)
     }
     this.lastIctus = ictus
+    this.forgiven = 0
   }
 
   /** The beat a new fall is about: the one coming, or the one that just sounded a little early. */

@@ -10,15 +10,23 @@ export interface Heard {
   read: number
   /** Volume at each picture. */
   levels: { time: number; level: number }[]
+  /** When the orchestra stood waiting. */
+  waits: { from: number; to: number }[]
 }
 
 /** Runs the code of the page over a performance: one call per picture. */
 export function listen(performance: Performance, options: PodiumOptions = timing(VISITOR), seen: (time: number) => boolean = () => true): Heard {
   const maestro = new Maestro(undefined, options)
-  const heard: Heard = { sounded: [], read: 0, levels: [] }
+  const heard: Heard = { sounded: [], read: 0, levels: [], waits: [] }
+  let waiting = false
   for (const f of performance.frames) {
-    const { slices, events, level } = maestro.step({ time: f.time, baton: seen(f.time) ? { x: f.x, y: f.y, fist: 0 } : null, other: null })
+    const { slices, events, level, mood } = maestro.step({ time: f.time, baton: seen(f.time) ? { x: f.x, y: f.y, fist: 0 } : null, other: null })
     heard.levels.push({ time: f.time, level })
+    if (mood === 'holding') {
+      if (!waiting) heard.waits.push({ from: f.time, to: f.time })
+      heard.waits.at(-1)!.to = f.time
+    }
+    waiting = mood === 'holding'
     heard.read += events.filter((e) => e.type === 'beat').length
     for (const slice of slices) if (Number.isInteger(slice.to) && slice.to > slice.from) heard.sounded[slice.to] = slice.end
   }

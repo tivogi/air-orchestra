@@ -9,26 +9,29 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { chromium, type Browser, type Page } from 'playwright-core'
 import { preview } from 'vite'
-import { PERIOD, fakeCamera } from './fake-camera.ts'
+import { WORDS } from '../src/words.ts'
+import { PERIOD, darkCamera, fakeCamera } from './fake-camera.ts'
 
-const PORT = 5190
+const PORT = Number(process.env.PORT ?? 5190)
 const HOME = `http://localhost:${PORT}/`
 const results = new URL('./out/', import.meta.url)
 const options = { executablePath: process.env.CHROMIUM || undefined, args: ['--autoplay-policy=no-user-gesture-required', ...(process.env.GPU ? [] : ['--disable-gpu'])] }
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 const text = (page: Page, id: string) => page.locator(`#${id}`).innerText()
 
-/** Beats time with the mouse, over and over the same place, for as many beats. */
-const conduct = (page: Page, beats: number, at = { x: 800, y: 420 }) => page.evaluate(async ({ beats, at }) => {
+/** Beats time with the mouse, over and over the same place, for as many beats, and then goes somewhere else at once. */
+const conduct = (page: Page, beats: number, at = { x: 800, y: 420, ms: 560, size: 130 }, then?: { x: number; y: number }) => page.evaluate(async ({ beats, at, then }) => {
   const start = performance.now()
   for (;;) {
-    const beat = (performance.now() - start) / 560
-    if (beat > beats) return
-    const [clientX, clientY] = [at.x, at.y - 130 * Math.abs(Math.sin(beat * Math.PI))]
+    const beat = (performance.now() - start) / at.ms
+    const over = beat > beats
+    if (over && !then) return
+    const [clientX, clientY] = over ? [then!.x, then!.y] : [at.x, at.y - at.size * Math.abs(Math.sin(beat * Math.PI))]
     ;(document.elementFromPoint(clientX, clientY) ?? document.body).dispatchEvent(new PointerEvent('pointermove', { clientX, clientY, bubbles: true }))
+    if (over) return
     await new Promise(requestAnimationFrame)
   }
-}, { beats, at })
+}, { beats, at, then })
 const tap = (page: Page, times: number, ms: number) => page.evaluate(async ([times, ms]) => {
   for (let i = 0; i < times!; i++) {
     dispatchEvent(new KeyboardEvent('keydown', { key: ' ', cancelable: true }))
@@ -47,8 +50,10 @@ async function faults(page: Page): Promise<string[]> {
 
 interface Visit { page: Page; asked: string[]; errors: string[] }
 
-async function visit(browser: Browser, query = '?l=en', size = { width: 1280, height: 720 }, permissions = ['camera']): Promise<Visit> {
+/** `lesson` is somebody who comes for the first time. The other checks are about somebody who already had the lesson. */
+async function visit(browser: Browser, query = '?l=en', size = { width: 1280, height: 720 }, permissions = ['camera'], lesson = false): Promise<Visit> {
   const context = await browser.newContext({ viewport: size, permissions })
+  if (!lesson) await context.addInitScript(() => localStorage.setItem('lesson', 'done'))
   const page = await context.newPage()
   const asked: string[] = []
   const errors: string[] = []
@@ -60,7 +65,116 @@ async function visit(browser: Browser, query = '?l=en', size = { width: 1280, he
   return { page, asked, errors }
 }
 
-const checks: Record<string, (browser: Browser, camera: Browser) => Promise<string>> = {
+const FIRST_TIME = ['?l=en', undefined, undefined, true] as const
+const step = (page: Page) => page.locator('#notes').getAttribute('aria-label')
+const says = (page: Page, words: string, timeout = 5000) => page.waitForFunction((w) => document.querySelector('#direction')!.textContent === w, words, { timeout })
+
+const checks: Record<string, (browser: Browser, camera: Browser, dark: Browser) => Promise<string>> = {
+  async 'lesson: the mouse goes through it, and only by doing what it asks'(browser) {
+    const { page, asked, errors } = await visit(browser, ...FIRST_TIME)
+    await page.locator('#pointer').click()
+    await page.waitForSelector('body[data-act=playing]')
+    const start = Date.now()
+    await says(page, WORDS.en.showMouse)
+    await page.waitForTimeout(1500)
+    assert.equal(await step(page), 'Step 1 of 5')
+    const hand = { x: 800, y: 440, ms: 700, size: 110 }
+    await conduct(page, 2, hand)
+    await says(page, WORDS.en.bounceMouse)
+    await conduct(page, 7, hand)
+    await says(page, WORDS.en.faster)
+    const music = (Date.now() - start) / 1000
+    // The same movement as before is not faster.
+    await conduct(page, 7, hand)
+    assert.equal(await text(page, 'direction'), WORDS.en.faster)
+    await conduct(page, 7, { ...hand, ms: 480 })
+    await says(page, WORDS.en.bigger)
+    await conduct(page, 6, { ...hand, ms: 480, size: 230 })
+    await says(page, WORDS.en.stillMouse)
+    await says(page, WORDS.en.ready)
+    assert.deepEqual(await faults(page), [])
+    await page.waitForFunction(() => (document.querySelector('#steps') as HTMLElement).hidden)
+    await page.reload()
+    await page.locator('#pointer').click()
+    await page.waitForSelector('body[data-act=playing]')
+    await page.waitForTimeout(300)
+    assert.equal(await text(page, 'direction'), WORDS.en.startMouse)
+    assert.deepEqual([asked, errors], [[], []])
+    return `the hand carried the music ${music.toFixed(0)} s after the start; it does not come back by itself`
+  },
+
+  async 'lesson: the space bar has its own, and it can be skipped and seen again'(browser) {
+    const { page, errors } = await visit(browser, ...FIRST_TIME)
+    await page.locator('#pointer').focus()
+    await page.keyboard.press('Enter')
+    await page.waitForSelector('body[data-act=playing]')
+    await says(page, WORDS.en.bounceKeys)
+    assert.equal(await step(page), 'Step 1 of 5')
+    await tap(page, 7, 600)
+    await says(page, WORDS.en.faster)
+    await tap(page, 7, 420)
+    await says(page, WORDS.en.biggerKeys)
+    await tap(page, 1, 420)
+    await page.keyboard.press('ArrowUp')
+    await tap(page, 1, 420)
+    await says(page, WORDS.en.stillKeys)
+    await says(page, WORDS.en.closeKeys)
+    await page.keyboard.press('c')
+    await says(page, WORDS.en.ready)
+    await page.waitForFunction(() => (document.querySelector('#steps') as HTMLElement).hidden)
+    // Again, and out of it with the button.
+    await page.getByRole('button', { name: 'Lesson' }).press('Enter')
+    await says(page, WORDS.en.bounceKeys)
+    assert.equal(await page.locator('#learn').isVisible(), false)
+    await page.getByRole('button', { name: 'Skip the lesson' }).press('Enter')
+    await page.waitForFunction(() => (document.querySelector('#steps') as HTMLElement).hidden)
+    assert.equal(await page.locator('#learn').isVisible(), true)
+    await page.keyboard.press('l')
+    await says(page, WORDS.en.bounceKeys)
+    assert.deepEqual(errors, [])
+    return '5 steps, skipped, and back'
+  },
+
+  async 'lesson: every sentence fits over the lines, on every screen and with large letters'(browser) {
+    const sizes = [[1440, 900], [1280, 720], [1024, 768], [768, 1024], [844, 390], [390, 844], [320, 640], [320, 568]] as const
+    const pairs: [keyof typeof WORDS.en, keyof typeof WORDS.en][] = [
+      ['showCamera', 'showLine'], ['showFinger', 'showLineFinger'], ['bounceCamera', 'bounceHelpCamera'], ['bounceFinger', 'bounceLine'], ['bounceMouse', 'bounceHelpMouse'],
+      ['bounceKeys', 'bounceLineKeys'], ['bigger', 'goCamera'], ['stillFinger', 'stillLine'], ['closeCamera', 'closeHelp'], ['unseen', 'unseenLine'], ['dark', 'darkLine'], ['near', 'nearLine'], ['ready', 'goCamera'],
+    ]
+    const bad: string[] = []
+    for (const [width, height] of sizes) for (const l of ['es', 'en'] as const) for (const letters of [16, 32]) {
+      const context = await browser.newContext({ viewport: { width, height } })
+      const page = await context.newPage()
+      if (letters > 16) await (await context.newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: letters, fixed: 26 } })
+      await page.goto(`${HOME}?l=${l}`)
+      await page.locator('#pointer').press('Enter')
+      await page.waitForSelector('body.lesson[data-act=playing]')
+      bad.push(...await page.evaluate(async ({ texts, large }) => {
+        const out: string[] = []
+        const box = (s: string) => document.querySelector(s)!.getBoundingClientRect()
+        const lines = parseFloat(document.body.style.getPropertyValue('--lines'))
+        // Pictures are drawn between two frames, so the words of the page do not come back in the middle.
+        for (const [word, line] of texts) {
+          document.querySelector('#direction')!.textContent = word
+          document.querySelector('#why')!.textContent = line
+          const all = ['#direction', '#why', '#notes', '#skip', '#pause', '#mute', '#leave'].map((s) => [s, box(s)] as const)
+          for (const [s, r] of all) if (r.left < -1 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > innerHeight) out.push(`${s} is cut: ${word}`)
+          all.forEach(([a, p], i) => all.slice(i + 1).forEach(([b, q]) => {
+            if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) out.push(`${a} covers ${b}: ${word}`)
+          }))
+          const last = Math.max(box('#why').bottom, box('#skip').bottom)
+          // Large letters may cover the lines, with a background of their own.
+          if (!large && last > lines + 4) out.push(`${Math.round(last - lines)} px over the lines: ${word} / ${line}`)
+        }
+        return out
+      }, { texts: pairs.map(([a, b]) => [WORDS[l][a], WORDS[l][b]] as const), large: letters > 16 }).then((found) => found.map((f) => `${width}x${height} ${l} ${letters}: ${f}`)))
+      await context.close()
+    }
+    if (bad.length) console.log(bad.join('\n'))
+    assert.equal(bad.length, 0)
+    return `${sizes.length} screens, 2 languages, 2 sizes of letter, ${pairs.length} sentences`
+  },
+
   async 'keyboard: a whole performance ends in a poster'(browser) {
     const { page, asked, errors } = await visit(browser)
     await page.locator('#pointer').click()
@@ -103,14 +217,13 @@ const checks: Record<string, (browser: Browser, camera: Browser) => Promise<stri
     await page.keyboard.press('d')
     await page.locator('#pointer').click()
     await page.waitForSelector('body[data-act=playing]')
-    await conduct(page, 12)
+    const brass = page.getByRole('button', { name: 'Trumpets' })
+    const box = (await brass.boundingBox())!
+    // They beat, and with the last beat they go down to the section, click, stay a second there, and come back.
+    await conduct(page, 12, undefined, { x: box.x + box.width / 2, y: box.y + box.height / 2 })
     const beat = async () => Number((await text(page, 'gauge')).match(/beat ([\d.]+)/)![1])
     const from = await beat()
-    const brass = page.getByRole('button', { name: 'Brass' })
-    const box = (await brass.boundingBox())!
-    // Down to the section, a click, a second there, and back.
-    await page.mouse.move(800, 420)
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 })
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down()
     await page.mouse.up()
     const said: string[] = []
@@ -280,6 +393,43 @@ const checks: Record<string, (browser: Browser, camera: Browser) => Promise<stri
     return `${middle} bpm for a real ${60 / PERIOD}; ${gauge.split('\n').slice(0, 3).join(', ')}`
   },
 
+  async 'camera lesson: a filmed hand is found, bounces and moves on'(_, camera) {
+    const { page, errors } = await visit(camera, ...FIRST_TIME)
+    await page.locator('#camera').click()
+    await page.waitForSelector('body[data-act=playing]', { timeout: 60_000 })
+    const start = Date.now()
+    const heard: string[] = []
+    while (Date.now() - start < 30_000 && heard.at(-1) !== WORDS.en.faster) {
+      const said = await text(page, 'direction')
+      if (said !== heard.at(-1)) heard.push(said)
+      await page.waitForTimeout(100)
+    }
+    assert.deepEqual(heard.filter((w) => w !== WORDS.en.well), [WORDS.en.showCamera, WORDS.en.bounceCamera, WORDS.en.faster])
+    const seconds = (Date.now() - start) / 1000
+    // It always beats at the same speed, so it stays here. Only if a slow computer misses pictures, and the orchestra itself changes its tempo, may it go on.
+    const tempos: number[] = []
+    for (let i = 0; i < 30; i++) {
+      await page.waitForTimeout(100)
+      const bpm = Number((await text(page, 'tempo')).split('=')[1])
+      if (bpm) tempos.push(bpm)
+    }
+    const range = `${Math.min(...tempos)} to ${Math.max(...tempos)} bpm`
+    const at = await step(page)
+    assert.ok(at === 'Step 3 of 6' || Math.max(...tempos) / Math.min(...tempos) > 1.15, `${at} with ${range}`)
+    assert.deepEqual(errors.filter((e) => !/XNNPACK|INFO|W0000|I0000|GL version|gl_context/.test(e)), [])
+    return `third step in ${seconds.toFixed(1)} s, then ${at} with ${range}`
+  },
+
+  async 'camera in the dark: it says that it needs light'(_, __, dark) {
+    const { page } = await visit(dark, ...FIRST_TIME)
+    await page.locator('#camera').click()
+    await page.waitForSelector('body[data-act=playing]', { timeout: 60_000 })
+    await says(page, WORDS.en.dark, 15_000)
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: new URL('dark.png', results).pathname.slice(1) })
+    return text(page, 'why')
+  },
+
   async 'privacy: neither the page nor its worker can talk to anybody else'(browser) {
     const { page, asked } = await visit(browser)
     const answers = await page.evaluate(async () => {
@@ -330,26 +480,27 @@ const wanted = process.argv.slice(2)
 const server = await preview({ preview: { port: PORT, strictPort: true } })
 const browser = await chromium.launch(options)
 const video = await fakeCamera(browser, results)
-const camera = await chromium.launch({
+const filmed = (file: string) => chromium.launch({
   ...options,
-  args: [...options.args, '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${video}`],
+  args: [...options.args, '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${file}`],
 })
+const [camera, dark] = [await filmed(video), await filmed(await darkCamera(browser, results))]
 let failed = 0
 const chosen = Object.entries(checks).filter(([name]) => !wanted.length || wanted.some((w) => name.startsWith(w)))
 const run = async ([name, check]: (typeof chosen)[number]) => {
   try {
-    console.log(`ok    ${name} (${await check(browser, camera)})`)
+    console.log(`ok    ${name} (${await check(browser, camera, dark)})`)
   } catch (error) {
     failed++
-    console.log(`FAIL  ${name}\n      ${(error as Error).message.split('\n').slice(0, 14).join('\n      ')}`)
+    console.log(`FAIL  ${name}\n      ${(error as Error).message.split('\n').slice(0, process.env.LONG ? 400 : 14).join('\n      ')}`)
   }
 }
-// The one that finds hands needs the processor for itself. The others do not share anything, so they go in two groups.
-const alone = chosen.filter(([name]) => name.startsWith('camera'))
+// The ones that find hands, or that give beats at an exact moment, need the processor for themselves, and the one that opens 32 pages would slow the rest down. The others do not share anything, so they go in two groups.
+const alone = chosen.filter(([name]) => /^(camera|lesson|mouse)/.test(name))
 const rest = chosen.filter((c) => !alone.includes(c))
 for (const c of alone) await run(c)
 await Promise.all(rest.filter((_, i) => i % 2 === 0).map(run))
 await Promise.all(rest.filter((_, i) => i % 2 === 1).map(run))
-await Promise.all([browser.close(), camera.close()])
+await Promise.all([browser.close(), camera.close(), dark.close()])
 await server.close()
 process.exit(failed ? 1 : 0)

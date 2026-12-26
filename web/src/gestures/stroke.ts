@@ -83,6 +83,11 @@ export class StrokeReader {
     return { ictus: this.top.time + (now - this.top.time) / part, done }
   }
 
+  /** The hand is where it was a moment ago, give or take the little that a hand moves while it waits. */
+  resting(time: number): boolean {
+    return this.isStill(time, 0.18)
+  }
+
   reset(): void {
     this.smooth.reset()
     this.recent = []

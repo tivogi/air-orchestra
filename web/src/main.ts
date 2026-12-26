@@ -1,13 +1,15 @@
 import { HeardAt } from './audio/clock.ts'
 import { Orchestra } from './audio/orchestra.ts'
 import { Concert, type Journey, type View } from './concert.ts'
-import { CONDUCTOR, VISITOR } from './gestures/podium.ts'
+import { Coach, type Advice } from './coach.ts'
+import { BEGINNER, CONDUCTOR, VISITOR } from './gestures/podium.ts'
 import type { Frame } from './gestures/types.ts'
 import { Ghost } from './ghost/ghost.ts'
 import { HandKeeper } from './input/assign.ts'
 import { Camera, type Sight } from './input/camera.ts'
 import { Pointer, type Under } from './input/pointer.ts'
-import { Lessons, type By } from './lessons.ts'
+import type { By } from './lesson.ts'
+import { Lessons } from './lessons.ts'
 import { SECTIONS } from './score/score.ts'
 import { SIGN, tempoWord } from './stage/notation.ts'
 import { poster } from './stage/poster.ts'
@@ -32,11 +34,14 @@ const seconds = () => (pausedAt ?? performance.now() / 1000) - skipped
 let language: Language = (query.get('l') as Language) || (localStorage.getItem('language') as Language) || (navigator.language.startsWith('es') ? 'es' : 'en')
 if (!Object.hasOwn(WORDS, language)) language = 'en'
 /** Figures in the words come from the evaluation (npm run report), never typed here. */
-const word = (key: Word) => WORDS[language][key].replace(/\{(\w+)\}/g, (_, name: string) => figures[name as keyof typeof figures].toLocaleString(language))
+const word = (key: Word, more: Record<string, number> = {}) => WORDS[language][key].replace(/\{(\w+)\}/g, (_, name: string) => (more[name] ?? figures[name as keyof typeof figures]).toLocaleString(language))
 
 const scene = new Scene($<HTMLCanvasElement>('hall'), calm)
 const pointer = new Pointer(touch)
 let lessons = new Lessons()
+let coach = new Coach(lessons, false)
+/** The first lesson is for whoever never finished it or skipped it here. */
+let taught = localStorage.getItem('lesson') === 'done'
 let context: AudioContext | null = null
 let orchestra: Orchestra | null = null
 let arrival: Promise<void> | null = null
@@ -53,6 +58,11 @@ let paused = false
 let silent = false
 let ended: { journey: Journey; watched: boolean } | null = null
 let hands: Pick<Frame, 'baton' | 'other'> = { baton: null, other: null }
+/** The same hands where the camera or the pointer saw them, for whoever judges how they move. */
+let raw: Pick<Frame, 'baton' | 'other'> = { baton: null, other: null }
+let light = 1
+let span = 0
+let advice: Advice | null = null
 
 /* ---------- words ---------- */
 
@@ -64,6 +74,7 @@ function speak(): void {
   $('stage').setAttribute('aria-label', word('stage'))
   buttons.forEach((b, i) => (b.textContent = word(SECTIONS[i]!)))
   if (news) $('news').textContent = word(news)
+  score = ''
   if (ended) souvenir()
   measure()
 }
@@ -93,7 +104,10 @@ function measure(): void {
     document.body.classList.toggle('flows', crowded || box('h1').bottom > box('.podium').top)
   }
   scene.resize()
-  const { W, height, tall, stands } = scene.layout
+  const { W, height, tall, stands, now, gap } = scene.layout
+  // The words go next to the ball, which is where everybody is looking.
+  document.body.style.setProperty('--beside', `${now + gap * 3}px`)
+  document.body.style.setProperty('--lines', `${scene.top}px`)
   // The keyboard goes through the sections from left to right.
   $('stage').append(...[...buttons].sort((a, b) => stands[buttons.indexOf(a)]!.x - stands[buttons.indexOf(b)]!.x))
   buttons.forEach((b, i) => {
@@ -129,11 +143,45 @@ function offer(first: 'camera' | 'pointer'): void {
 
 const by = (): By => (way === 'camera' ? 'camera' : keyed ? 'keys' : touch ? 'finger' : 'mouse')
 
-let direction: Word | null = null
-function say(w: Word | null): void {
-  if (w === direction) return
-  direction = w
-  $('direction').textContent = w ? word(w) : ''
+const said: Record<'direction' | 'why', Word | null> = { direction: null, why: null }
+function say(id: 'direction' | 'why', w: Word | null): void {
+  if (w === said[id]) return
+  said[id] = w
+  $(id).textContent = w ? word(w) : ''
+}
+
+/** One note for each step of the lesson. The ones that were done are filled. */
+let score = ''
+function showSteps(): void {
+  const lesson = advice?.lesson ?? null
+  const done = lesson ? lesson.at + (lesson.well ? 1 : 0) : 0
+  const now = lesson ? `${lesson.at} ${done} of ${lesson.of} ${lesson.step !== null}` : way
+  if (now === score) return
+  score = now
+  $('steps').hidden = !lesson
+  $('skip').hidden = !lesson?.step
+  $('learn').hidden = lesson !== null || way === 'ghost'
+  document.body.classList.toggle('lesson', lesson !== null)
+  if (!lesson) return
+  $('notes').replaceChildren(...Array.from({ length: lesson.of }, (_, i) => {
+    const note = document.createElement('i')
+    note.textContent = i < done ? SIGN.black : SIGN.half
+    note.className = i < done ? 'done' : ''
+    return note
+  }))
+  $('notes').setAttribute('aria-label', word('step', { at: Math.min(lesson.at + 1, lesson.of), of: lesson.of }))
+}
+
+function teach(on: boolean): void {
+  if (!concert || paused || way === 'ghost') return
+  coach.teach(on)
+  if (!on) learnt()
+}
+
+function learnt(): void {
+  if (taught) return
+  taught = true
+  localStorage.setItem('lesson', 'done')
 }
 
 let tempoAt = 0
@@ -207,7 +255,9 @@ const back = () => $(way === 'ghost' ? 'watch' : way).focus({ preventScroll: tru
 
 function begin(): void {
   const behind = $<HTMLInputElement>('behind').checked
-  const manner = { ...(behind ? CONDUCTOR : VISITOR), ...(way === 'pointer' ? { coast: BUSY } : {}) }
+  // Whoever studied music asks to be followed to the letter, and the example never stumbles.
+  const exact = $<HTMLInputElement>('exact').checked || way === 'ghost'
+  const manner = { ...(behind ? CONDUCTOR : exact ? VISITOR : BEGINNER), ...(way === 'pointer' ? { coast: BUSY } : {}) }
   // The example beats every quarter note.
   const pulse = way !== 'ghost' && $<HTMLInputElement>('two').checked ? 2 : 1
   keeper = new HandKeeper($<HTMLInputElement>('lefty').checked ? 'left' : 'right')
@@ -215,11 +265,14 @@ function begin(): void {
   view = null
   ended = null
   endAt = 0
-  hands = { baton: null, other: null }
+  hands = raw = { baton: null, other: null }
+  light = 1
+  span = 0
   pointer.rest()
   tappedAt = -9
   ghost = way === 'ghost' ? { conductor: new Ghost(scene.aim), since: seconds() } : null
   lessons.again()
+  coach = new Coach(lessons, !taught && way !== 'ghost')
   act('playing')
   $('direction').focus({ preventScroll: true })
 }
@@ -238,8 +291,11 @@ function clear(): void {
   concert = null
   view = null
   endAt = 0
-  hands = { baton: null, other: null }
-  say(null)
+  hands = raw = { baton: null, other: null }
+  advice = null
+  say('direction', null)
+  say('why', null)
+  showSteps()
 }
 
 function leave(): void {
@@ -263,9 +319,12 @@ function home(): void {
 /** The camera sees less than the arms can reach, so the middle of the picture is the whole screen. */
 const wide = (v: number, from: number, to: number) => Math.max(0.02, Math.min(0.98, (v - from) / (to - from)))
 
-function see({ time: taken, seen }: Sight): void {
+function see({ time: taken, seen, light: seenLight }: Sight): void {
   const time = taken - skipped
   const { baton, other } = keeper.next(time, seen)
+  raw = { baton, other }
+  light = seenLight
+  span = Math.max(0, ...seen.map(({ points }) => Math.max(...points.map((p) => p[1])) - Math.min(...points.map((p) => p[1]))))
   if (!concert || paused) return
   const left = keeper.side === 'left'
   // The free hand reaches the whole orchestra without crossing in front of the body.
@@ -292,7 +351,8 @@ function point(now: number): void {
   const away = playing && pointer.away
   const baton = pointer.seen ? { x: pointer.x, y: pointer.y, fist: 0 } : null
   if (baton) keyed = false
-  hands = { baton: away ? null : (baton ?? (keyed || !playing ? beaten(now) : null)), other: null }
+  hands = { baton: away ? null : (baton ?? (keyed ? beaten(now) : null)), other: null }
+  raw = { baton: away ? null : baton, other: null }
   concert!.adjust(heardAt!.delay + 0.02)
   advance({ time: now, baton, other: null, away })
   if (view!.events.some((e) => e.type === 'beat')) pointer.landed()
@@ -317,10 +377,18 @@ function frame(): void {
       concert.adjust(heardAt!.delay + 0.02)
       advance({ ...f, time: now })
     }
-    say(lessons.next(now, view, by(), hands.baton !== null, way === 'ghost'))
+    const people = { time: now, view, by: by(), ...raw }
+    advice = way === 'ghost' ? coach.explain(people) : coach.next(people, way === 'camera' ? { light, span } : undefined)
+    if (advice.lesson && !advice.lesson.step) learnt()
+    say('direction', advice.word)
+    say('why', advice.line)
+    showSteps()
     showTempo(now, view)
   }
-  if (concert && paused) say('paused')
+  if (concert && paused) {
+    say('direction', 'paused')
+    say('why', null)
+  }
   if (view) {
     view.awake.forEach((awake, i) => {
       const pressed = String(awake)
@@ -330,7 +398,13 @@ function frame(): void {
     if (endAt && now > endAt) finish()
   }
   const lobby = document.body.dataset.act === 'lobby'
-  scene.draw(now, view, { ...(lobby ? invitation(now) : hands), left: concert ? keeper.side === 'left' : $<HTMLInputElement>('lefty').checked })
+  const lesson = concert && !paused ? advice?.lesson : null
+  const showing = lesson?.step && !lesson.well ? { step: lesson.step, by: by(), since: lesson.since, begun: lesson.begun } : null
+  scene.draw(now, view, {
+    ...(lobby ? invitation(now) : hands), left: concert ? keeper.side === 'left' : $<HTMLInputElement>('lefty').checked,
+    showing, lesson: lesson != null, lost: advice?.lost ?? false, tapped: pressed,
+  })
+  pressed = false
   if (view) {
     view = { ...view, events: [], struck: view.struck.map(() => false) }
     drawn = true
@@ -339,6 +413,7 @@ function frame(): void {
 }
 
 let tappedAt = -9
+let pressed = false
 /** With the keyboard there is no hand to follow, so the baton does what the key says, under the notes. */
 function beaten(now: number): Frame['baton'] {
   const since = now - tappedAt
@@ -347,15 +422,15 @@ function beaten(now: number): Frame['baton'] {
 }
 
 /** Before anybody plays, the baton shows how. */
-function invitation(now: number): Pick<Frame, 'baton' | 'other'> {
+function invitation(now: number): Pick<Frame, 'baton' | 'other'> & { ball: number } {
   const { tall, low } = scene.layout
   const x = tall ? 0.8 : low ? 0.7 : 0.68
   const y = tall ? 0.37 : 0.42
-  if (calm) return { baton: { x, y, fist: 0 }, other: null }
+  if (calm) return { baton: { x, y, fist: 0 }, other: null, ball: 0 }
   const beat = now / 0.82
   const part = beat % 1
   const up = part < 0.5 ? 1 - (1 - part * 2) ** 2.2 : 1 - ((part - 0.5) * 2) ** 2.4
-  return { baton: { x: x + Math.sin(beat * Math.PI) * 0.022, y: y + 0.07 - up * 0.14, fist: 0 }, other: null }
+  return { baton: { x: x + Math.sin(beat * Math.PI) * 0.022, y: y + 0.07 - up * 0.14, fist: 0 }, other: null, ball: up }
 }
 
 /* ---------- the end ---------- */
@@ -451,6 +526,8 @@ $('watch').onclick = (e) => void enter('ghost', typed(e))
 $('pause').onclick = () => pause(!paused)
 $('mute').onclick = mute
 $('leave').onclick = leave
+$('skip').onclick = () => teach(false)
+$('learn').onclick = () => teach(true)
 $('home').onclick = home
 $('once').onclick = (e) => (ended?.watched ? home() : void enter(way, typed(e)))
 $('share').onclick = () => void navigator.share({ files: [picture!], title: 'Air Orchestra' }).catch(() => {})
@@ -479,6 +556,7 @@ $('close').onclick = () => about.close()
 about.onclick = (e) => { if (e.target === about) about.close() }
 $<HTMLInputElement>('two').checked = query.get('in') === '2'
 $<HTMLInputElement>('behind').checked = query.get('lead') === 'conductor'
+$<HTMLInputElement>('exact').checked = query.get('follow') === 'exact'
 /** Known only when it is published: VITE_REPO=https://… npm run build */
 if (import.meta.env.VITE_REPO) {
   $<HTMLAnchorElement>('code').href = import.meta.env.VITE_REPO
@@ -507,6 +585,7 @@ addEventListener('keydown', (e) => {
     if (paused || way !== 'pointer') return
     concert.tap(now)
     tappedAt = now
+    pressed = true
     keyed = true
     pointer.rest()
   } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -514,7 +593,10 @@ addEventListener('keydown', (e) => {
     concert.nudge(e.key === 'ArrowUp' ? 0.12 : -0.12)
     lessons.learn('bigger')
   } else if (e.key >= '1' && e.key <= '5') call(buttons.indexOf([...$('stage').querySelectorAll('button')][Number(e.key) - 1]!))
-  else if (e.key === 'c') concert.cut(now)
+  else if (e.key === 'c') {
+    concert.cut(now)
+    coach.cut()
+  } else if (e.key === 'l') teach(!coach.teaching)
   else if (e.key === 'p') pause(!paused)
   else if (e.key === 'm') mute()
 })

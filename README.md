@@ -1,6 +1,6 @@
 # Air Orchestra
 
-Conduct Beethoven's Ninth with your hands in front of a webcam. The orchestra plays on your beat, slows down with you, and when you hold still, it waits.
+Move your hand in front of a webcam as if you were bouncing a ball, and an orchestra plays Beethoven's Ode to Joy with you. It speeds up with you, gets louder with you, and when you hold still, it waits. You do not need to know any music: the page teaches you while you play.
 
 ![The staff bends under a gloved hand holding a baton, while the instruments of the orchestra play below](web/public/share.png)
 
@@ -26,22 +26,47 @@ What that buys is time. A player that waits to see the landing counts the beats 
 
 <!-- end -->
 
-Three things to know before believing the table:
+Four things to know before believing the table:
 
+- It was measured following the hand to the letter: no stroke, no note. By default the page is kinder, and lets two beats go by while the hand keeps moving. The mode of the table is one box away, in "How it works", or at `?follow=exact`.
 - The simulated hands follow the same idea of a beat as the program. They prove that it does what it was designed to do, not that every person moves like that.
 - With professional conductors, foreseeing does not work: their hands also subdivide, breathe and shape phrases. There is a setting for them that waits for the landing (`?lead=conductor`), and it only ties with the simple player. With the usual setting the agreement falls to 0.51.
 - No musician marked the beats of those recordings. The reference is where the hand lands.
 
 The method, the corrections and what is not proven are in [docs/EVALUATION.md](docs/EVALUATION.md).
 
+## The first half minute
+
+1. One big button starts the camera. Another one, the mouse, a finger or the space bar.
+2. A pale hand shows a gesture and you imitate it: show your hand, and bounce it. The music starts there.
+3. Then faster, bigger, still, and closing the other hand. Each step passes only when the orchestra noticed what you did.
+4. A ball bounces on the staff, over the note that comes next. If it stays in the air, they are waiting for you.
+
+If the camera cannot see you, the page says why: the light, the distance, or a hand out of the picture. The lesson can be skipped, and seen again with L.
+
+What forgiving changes, with 400 simulated people whose beat wanders, whose strokes are sometimes too small and sometimes late:
+
+<!-- figures: forgiving -->
+
+|  | To the letter | Forgiving, the default |
+| --- | --- | --- |
+| Times per minute that the music stops although the hand goes on | 6.6 | 1.6 |
+| Share of that time that the music is stopped | 5.7% | 1.5% |
+| It waits when the hand really stops | 100.0% (99.0–100.0) | 100.0% (99.0–100.0) |
+| Exact count with a clean hand | 99.8% (98.6–100.0) | 93.2% (90.4–95.3) |
+
+<!-- end -->
+
+We wrote those clumsy hands, so the table compares the two modes. It does not say what a real beginner does.
+
 ## What you can do
 
 | With the camera | With the mouse, a finger or the keyboard | What the orchestra does |
 |---|---|---|
-| Raise a hand and bring it down | The same movement, or the space bar | Starts, with the tempo of your upbeat |
+| Move a hand up and down | The same movement, or the space bar | Plays at your speed |
 | Larger or smaller strokes | The same, or the arrows | Plays louder or softer |
 | Hold still, or sway without falling | The same, or stop pressing | Holds the chord until you move |
-| Take the other hand to a section | Click or tap it, or 1 to 5 | That section comes in |
+| Point at somebody with the other hand | Click or tap them, or 1 to 5 | They join in |
 | Close the other hand | C | Silence |
 
 Beethoven wrote half note = 80. Whoever learnt to conduct can beat it in two, from "How it works" or with `?in=2`.
@@ -64,7 +89,7 @@ flowchart LR
   C --> G[Staff and gloves]
 ```
 
-About 4,000 lines of TypeScript without a framework, and one dependency: MediaPipe, which finds the points of the hands. Everything after the points was written here: the stroke detector, the tempo, the fist classifier, the audio engine, the wave of the staff, the engraving and the drawings. More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DESIGN.md](docs/DESIGN.md) and the [decisions](docs/adr/README.md).
+About 5,000 lines of TypeScript without a framework, and one dependency: MediaPipe, which finds the points of the hands. Everything after the points was written here: the stroke detector, the tempo, the fist classifier, the audio engine, the wave of the staff, the engraving and the drawings. More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DESIGN.md](docs/DESIGN.md) and the [decisions](docs/adr/README.md).
 
 ## Run it
 
@@ -78,12 +103,14 @@ npm test           # gestures, score, sound and staff, without a camera
 npm run build && npm run e2e    # the finished page in a real browser, with a filmed hand
 ```
 
-Press D while conducting to see the delay of each part and how many notes were late. To publish it, build with `SITE=https://your.address` so that shared links have their picture.
+Press D while playing to see the delay of each part and how many notes were late. To publish it, build with `SITE=https://your.address` so that shared links have their picture.
 
 ## Limits
 
+- **Nobody has tried it yet with their own hand in front of a real camera.** The camera was tested with a filmed hand, and the lesson with simulated people.
 - It needs reasonable light. At 15 pictures per second it loses or gains a beat in about one performance out of ten.
 - It hears beats, not bars: the direction of the stroke is not used.
+- When it forgives, a quick tempo may bring one more note after you stop.
 - Before the music starts, a hand that waves or scratches a head can play one note, sometimes two.
 - When the hand leaves the picture the orchestra goes on for two seconds, about four notes, and then waits.
 - Bluetooth headphones add a delay that no page can remove.

@@ -16,6 +16,7 @@ const root = new URL('../../', import.meta.url)
 const read = async (file: string) => JSON.parse(await readFile(new URL(`docs/evaluation/${file}.json`, root), 'utf8'))
 const control = await read('control')
 const hands = await read('hands')
+const beginners = await read('beginners')
 
 const pc = (v: number, digits = 1) => `${(v * 100).toFixed(digits)}%`
 const range = (s: Share) => `${pc(s.share)} (${(s.from * 100).toFixed(1)}–${(s.to * 100).toFixed(1)})`
@@ -35,7 +36,23 @@ const after = (player: Player) => all.map((s) => s[player].after_ms.median)
 const idle = control.idle as Record<string, { silent: Share; most_notes: number }>
 const ahead = Object.keys(control.delays)
 
+interface Clumsy { stops_per_minute: number; time_stopped: number; beats_off: number; notes_after_stopping: { mean: number; most: number }; waits: Share; starts_again: Share; exact_with_a_clean_hand: Share }
+const [letter, kind] = [beginners.to_the_letter, beginners.forgiving] as Clumsy[] as [Clumsy, Clumsy]
+const forgiving: [string, (c: Clumsy) => string][] = [
+  ['Times per minute that the music stops although the hand goes on', (c) => c.stops_per_minute.toFixed(1)],
+  ['Share of that time that the music is stopped', (c) => pc(c.time_stopped)],
+  ['It waits when the hand really stops', (c) => range(c.waits)],
+  ['Exact count with a clean hand', (c) => range(c.exact_with_a_clean_hand)],
+]
 const parts: Record<string, string> = {
+  forgiving: table(['', 'To the letter', 'Forgiving, the default'], forgiving.map(([name, of]) => [name, of(letter), of(kind)])),
+  beginners: table(['', 'To the letter', 'Forgiving, the default'], [
+    ...forgiving.slice(0, 2),
+    [`Notes played of more or of less, of ${beginners.beats}`, (c: Clumsy) => c.beats_off.toFixed(1)],
+    ['Notes after the hand stops, on average and at most', (c: Clumsy) => `${c.notes_after_stopping.mean.toFixed(2)} and ${c.notes_after_stopping.most}`],
+    ['It starts again when the hand does', (c: Clumsy) => range(c.starts_again)],
+    ...forgiving.slice(2),
+  ].map(([name, of]) => [name as string, (of as (c: Clumsy) => string)(letter), (of as (c: Clumsy) => string)(kind)])),
   summary: table(['Question', 'Air Orchestra', 'A player that answers each landing', 'Measured on'], [
     ['How long after the hand does the note sound?', `${between(after('ours'))} ms`, `${between(after('answers'))} ms`, `Medians of ${all.length} scenes, ${control.performances_per_scene} simulated performances each, with ${control.ahead_ms} ms between the movement and the sound`],
     ['Does it play exactly the beats conducted?', `${pc(exact('ours'))} or more in each scene`, `${pc(exact('answers'))} or more`, 'The same performances'],

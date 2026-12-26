@@ -1,6 +1,6 @@
 # 0005. A stroke is a promise that can be taken back
 
-**Status:** accepted, 2026-12-23
+**Status:** accepted, 2026-12-23. Since 2026-12-25 it is the rule of whoever asks to be followed to the letter; by default [0009](0009-forgive-by-default.md) relaxes it.
 
 ## Context
 

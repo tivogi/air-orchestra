@@ -23,7 +23,8 @@ flowchart LR
   stand[Stand<br/>who plays what] --> concert
   concert --> band[Band and Orchestra<br/>audio clock]
   concert --> scene[Scene<br/>staff, gloves, instruments]
-  concert --> lessons[Lessons<br/>what to explain, and when]
+  concert --> coach[Coach<br/>what to say, and when]
+  keeper --> coach
 ```
 
 | Part | Does | Does not |
@@ -33,7 +34,10 @@ flowchart LR
 | `score/` | Knows the notes and who is awake | Keep time |
 | `audio/` | Plays each note at a moment of the sound card | Read the camera |
 | `concert.ts` | One performance, from the upbeat to the applause | Know that there is a page |
-| `lessons.ts` | Chooses the next sentence for this person: by camera, mouse, finger or keys | Know how it is drawn |
+| `coach.ts` | Chooses what to say now, for a camera, a mouse, a finger or keys: first what does not work, then the lesson, then the rest | Know how it is drawn |
+| `lesson.ts` | The first lesson. A step passes when the concert shows its effect: beats, tempo, volume, a hold, a cut | Read the hand on its own |
+| `lookout.ts` | Says why a hand is not understood: light, distance, edge, sideways, too small | Touch the music |
+| `lessons.ts` | What is left to tell after the lesson, or without it | Repeat what somebody already did |
 | `stage/` | Draws. `engrave.ts` writes the notes of the screen and of the poster | Decide anything |
 
 Everything between a list of points and a list of notes is plain functions and classes without a browser. That is why the evaluation can run thousands of performances in a few seconds, with the same code that the page uses.
@@ -45,6 +49,8 @@ Everything between a list of points and a list of notes is plain functions and c
 3. The music advances in slices that end, at most, at the promised landing. Each slice is decided early enough for this computer: its measured delay, plus the attack of the slowest recording (about 55 ms), plus one picture, plus a margin. In total, from 60 to 400 ms.
 4. The hand lands. If it was early or late, the next slices absorb the difference.
 5. If the hand never falls, there is no landing, no slice and no note. The chord that was sounding is held, because its notes have no end until a slice gives them one. To leave a hold, a stroke must be at least a third of the usual one: hands also move while they sustain.
+
+That is following to the letter, and it is what the evaluation measures. By default the orchestra also forgives ([ADR 0009](adr/0009-forgive-by-default.md)): if the hand is moving when a beat is due and no stroke promises it, the beat goes by at the last tempo, twice at most. A stroke that lands less than half a beat after one of those is taken as that same beat, so nobody hears it twice. A hand that stays within a small distance for 0.18 seconds is resting, and nothing goes by.
 
 ## Delay
 
@@ -64,7 +70,9 @@ Press D to see them, with the number of notes that were late. Most of the delay 
 | No camera, no permission, camera in use | Says which one it was, and offers the mouse and the keyboard with the same music |
 | The person starts with the "wrong" hand | After 0.4 seconds, that hand takes the baton |
 | The detector swaps the names of the hands | Where each hand was weighs more than its name |
-| The hand leaves the picture | The orchestra goes on for two seconds, then holds the chord while a message says so, and after five it fades |
+| The hand leaves the picture | The orchestra goes on for two seconds, then holds the chord, and after five it fades. A message says what to fix, with a drawing of where to stand |
+| There is little light | The worker measures the average light of the picture, twelve dots in one of every fifteen pictures, and only that number leaves it |
+| A beginner moves sideways, or too little | The lookout says which one, if no stroke was understood in 2.4 seconds |
 | The mouse or the finger goes to press something | The orchestra goes on alone for four seconds, at the same tempo and volume |
 | There is no graphics card, or it is slow | The detector runs on the processor. It is checked at the start, and again after 15 pictures, because browsers can imitate a card ten times slower |
 | The tab is hidden | Pause: the sound stops and the camera light goes off |
@@ -74,17 +82,20 @@ Press D to see them, with the number of notes that were late. Most of the delay 
 
 The page's policy allows connections only to its own files. A worker obeys the headers it was served with and not the policy of its page, so the policy is sent as a header too, from the `_headers` file. If you host this somewhere that ignores that file, configure the header. `npm run e2e` checks that requests, images and sockets to other sites fail, and that a whole performance asks nothing from anybody else.
 
-There are no analytics. The only thing stored is the language.
+There are no analytics. The only things stored are the language and whether the first lesson was already seen.
 
 ## Tests
 
 - **Gestures:** simulated conductors, trembling, lost pictures, swapped hands, left-handed people, resting and swaying hands, a steady volume, beating in two.
 - **Mouse and finger:** when they are a baton and when they are going to a button.
-- **Lessons:** each person hears about what they have in their hands, and nothing they already did.
+- **The first lesson:** a simulated person in front of a 30-picture webcam reads, thinks for a second and does it: with 20 different ones, the whole lesson passes. Six others do everything except one gesture, and each one stays at that step for as long as the test lasts. A camera that loses pictures confuses the tempo, so "faster" asks the hand as well as the orchestra: 3 of 200 simulated people with a very bad camera still go past without doing it.
+- **The lookout:** darkness, distance, edge, sideways and tiny movements, and silence with somebody who rests.
+- **Hints:** each person hears about what they have in their hands, and nothing they already did. Every sentence is in both languages, and none before "How it works" uses a word of the trade.
+- **Forgiving:** fewer interruptions with clumsy hands, the same wait with a still one, two beats at most, and no beat played twice.
 - **Score:** each voice lasts the same, the notes of the staff are the ones that sound, and no part starts in the middle of a phrase.
 - **Concert:** holds, entries, cuts, the ending and the applause, with a silent orchestra that writes down what it is asked to play.
 - **Staff and poster:** the lines never cross, and they settle. The names on the poster do not touch, and a long hold leaves room for the rest.
-- **Browser:** a whole performance with the keyboard, the mouse and a filmed hand; calling a section without stopping; leaving during the applause; no camera; both languages; five screen sizes and letters at 200%; axe; privacy; no late notes.
+- **Browser:** the lesson with a mouse, with keys and with a filmed hand; a camera in the dark; every sentence over the lines in eight screens; a whole performance with the keyboard, the mouse and a filmed hand; calling a section without stopping; leaving during the applause; no camera; both languages; five screen sizes and letters at 200%; axe; privacy; no late notes.
 - **Training:** the shape of the hand does not depend on the position, and people seen in training are taken out of the test.
 
 ## Known limits

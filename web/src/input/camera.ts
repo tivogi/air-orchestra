@@ -7,6 +7,8 @@ export interface Sight {
   /** When the light of this picture reached the camera, in seconds of the page. */
   time: number
   seen: Seen[]
+  /** Average light of the picture, from 0 to 1. It is all that is kept of it. */
+  light: number
 }
 
 /**
@@ -79,7 +81,7 @@ export class Camera {
         this.busy = false
         this.pictures++
         this.path += (performance.now() / 1000 - data.time - this.path) * 0.05
-        this.report({ time: data.time, seen: data.seen })
+        this.report({ time: data.time, seen: data.seen, light: data.light })
       }
       this.ask({ type: 'start', base: new URL('vision', document.baseURI).href })
     })

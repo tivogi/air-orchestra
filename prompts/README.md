@@ -10,5 +10,6 @@ One prompt per stage. Each one works in a new Claude Code session opened in this
 | [04](04-stage.md) | The approved screen, played with a pointer | Done |
 | [05](05-camera.md) | Conducting with your hands | Done |
 | [06](06-ship.md) | Privacy proven, ready to publish | Done, except trying it with people |
+| [07](07-everybody.md) | Somebody who knows nothing about music can play | Done, except trying it with people |
 
-The prompts are the plan as it was written before starting. Where the result is different, a [decision](../docs/adr/README.md) says why: Tone.js, `ola` and the height of the hand as volume did not survive.
+The first six prompts are the plan as it was written before starting, and the seventh came after the first person tried it. Where the result is different, a [decision](../docs/adr/README.md) says why: Tone.js, `ola` and the height of the hand as volume did not survive.

@@ -7,6 +7,7 @@ import { FOOT, portrait } from './instruments.ts'
 import { FONT, engrave } from './engrave.ts'
 import { DYNAMICS, SIGN, TUNE, type Sign } from './notation.ts'
 import { Staff, type Pull } from './staff.ts'
+import { ball, caught, framing, teach, type Place, type Showing } from './teacher.ts'
 
 /** Middle of each section on the stage, from left to right, as in a real orchestra. */
 const SEATS: Record<string, number> = { violins: 0.11, winds: 0.31, drums: 0.5, brass: 0.695, low: 0.9 }
@@ -17,6 +18,8 @@ const ROWS: Record<string, { x: number; front: boolean; size: number }> = {
 }
 const SIZES: Record<string, number> = { violins: 1, winds: 1, drums: 0.82, brass: 0.92, low: 1.02 }
 
+/** Seconds that the ring of a caught beat lasts. */
+const RING = 0.38
 /** Beats a finished note takes to leave, when it had no room to move on. */
 const LINGER = 0.3
 
@@ -26,6 +29,16 @@ export interface Cast {
   other: Hand | null
   /** The one who conducts holds the baton in the left hand. */
   left: boolean
+  /** The hand that shows what to do, in the first lesson. */
+  showing?: Showing | null
+  /** There is a lesson: the ball alone says that they are waiting, without the sign that musicians know. */
+  lesson?: boolean
+  /** The camera does not see anybody: draw where to stand. */
+  lost?: boolean
+  /** Before anybody plays, the ball goes with the baton of the invitation: from 0, on the lines, to 1. */
+  ball?: number
+  /** A key was pressed: there is no hand that shows that it was heard. */
+  tapped?: boolean
 }
 
 /** Where a section stands: the middle of its feet and its height, in pixels. */
@@ -52,6 +65,16 @@ export class Scene {
   private shown = { baton: { x: 0.7, y: 0.4, fist: 0 }, other: { x: 0.35, y: 0.6, fist: 0 } }
   /** In a performance there is no title, so the staff goes up and leaves room for the dynamics. */
   private lift = 0
+  /** Height of the ball, from 0, on the lines, to 1. */
+  private flight = 1
+  /** While they wait, the ball goes back to the note they hold, and it is the dot of the sign over it. */
+  private back = 0
+  private held = { x: 0, y: 0 }
+  private ringAt = -9
+  private teacher = 0
+  private frame = 0
+  private lesson: Showing | null = null
+  private readonly apart = document.createElement('canvas')
   /** Before the performance the page leaves this band free for the orchestra. */
   private free = { from: 0, to: Infinity }
   /** Share of the staff already drawn while the recordings arrive. */
@@ -100,6 +123,18 @@ export class Scene {
     this.free = { from, to }
   }
 
+  /** The first line of the staff while they play, in pixels: the words stay above it. */
+  get top(): number {
+    return this.height(1) - 2 * this.layout.gap
+  }
+
+  /** The middle line, which goes from its place in the first screen, 0, to its place in the performance, 1. */
+  private height(lift: number): number {
+    const { H, tall, low } = this.layout
+    // A short screen has no air over the lines for the words and the hand of the lesson, so they go lower.
+    return H * (tall ? 0.35 + (H < 660 ? 0.08 : 0.03) * lift : low ? 0.36 + 0.03 * lift : 0.41 - 0.05 * lift)
+  }
+
   /** Where a section is now: between its place in the first screen and its place in the performance. */
   private standing(i: number): Stand {
     const { W, tall, stands } = this.layout
@@ -137,8 +172,7 @@ export class Scene {
     const level = view?.level ?? 0.35
     this.follow(cast, seconds)
     this.lift += ((view ? 1 : 0) - this.lift) * (1 - Math.exp(-seconds / 0.18))
-    const { tall, low } = this.layout
-    this.layout.middle = H * (tall ? 0.35 : (low ? 0.36 : 0.41) - (low ? 0 : 0.06) * this.lift)
+    this.layout.middle = this.height(this.lift)
     const pulls: Pull[] = []
     const size = this.gloveSize()
     const side = cast.left ? -1 : 1
@@ -146,7 +180,9 @@ export class Scene {
       const { x, y } = this.shown.baton
       pulls.push({ x: x + (TIP.x * size * side) / W * 0.6, height: (this.layout.middle - y * H - TIP.y * size * 0.5) / gap, force: this.gloves.baton * 0.9 })
     }
-    for (const event of view?.events ?? []) if (event.type === 'beat' && !this.calm && pulls.length) this.staff.pluck(pulls[0]?.x ?? 0.4, -0.05 - level * 0.13)
+    const landed = cast.tapped || (view?.events.some((e) => e.type === 'beat') ?? false)
+    if (landed) this.ringAt = now
+    if (landed && !this.calm) this.staff.pluck(this.ballX / W, -0.05 - level * 0.13)
     view?.struck.forEach((hit, i) => {
       if (!hit) return
       this.beatOf[i] = 1
@@ -159,8 +195,12 @@ export class Scene {
     g.fillRect(0, 0, W, H)
     this.drawFloor()
     this.drawOrchestra(view, level, seconds)
-    this.drawStaff(view, level, seconds)
+    this.drawStaff(view, level, seconds, cast.lesson === true)
+    this.drawBall(view, cast, level, seconds)
+    this.drawTeacher(cast, seconds)
     this.drawTrail(now, cast, size, side)
+    const age = (now - this.ringAt) / RING
+    if (age < 1 && this.gloves.baton > 0.3) caught(g, this.shown.baton.x * W + TIP.x * size * side, this.shown.baton.y * H + TIP.y * size, size, age, this.calm)
     if (this.gloves.other > 0.02) {
       const { x, y, fist } = this.shown.other
       g.globalAlpha = this.gloves.other
@@ -172,6 +212,65 @@ export class Scene {
       glove(g, this.shown.baton.x * W, this.shown.baton.y * H, size, 'baton', cast.left)
       g.globalAlpha = 1
     }
+  }
+
+  /** The ball lands over the note that sounds. */
+  private get ballX(): number {
+    return this.layout.now + this.layout.gap * 0.58
+  }
+
+  /**
+   * The bouncing ball of the sing-alongs: it lands on the lines with each beat,
+   * over the note that starts there. In the air and waiting, it is the turn of the hand.
+   */
+  private drawBall(view: View | null, cast: Cast, level: number, seconds: number): void {
+    if (view && view.act !== 'playing') return
+    const { gap } = this.layout
+    const flying = view?.mood === 'playing'
+    const part = flying ? (Math.max(0, view.beat) / view.pulse) % 1 : 0
+    const goal = cast.ball ?? (flying ? (this.calm ? 0 : 4 * part * (1 - part)) : 1)
+    this.flight += (goal - this.flight) * (this.calm ? 1 : 1 - Math.exp(-seconds / (flying || cast.ball !== undefined ? 0.02 : 0.12)))
+    this.back += ((view?.mood === 'holding' && !cast.lesson ? 1 : 0) - this.back) * (this.calm ? 1 : 1 - Math.exp(-seconds / (flying ? 0.025 : 0.1)))
+    const r = gap * 0.42
+    const x = this.ballX
+    const y = this.y(8, x) - r - this.flight * gap * (view ? 1.1 + level * 1.7 : 1.1)
+    ball(this.g, x + (this.held.x - x) * this.back, y + (this.held.y - y) * this.back, r, BRONZE)
+  }
+
+  /** Room for the hand that shows, to the left of the music. */
+  private get corner(): Place {
+    const { H, gap, left, tall, low } = this.layout
+    const x = left + gap * 1.2
+    return { x, gap, floor: this.y(8, x), size: H * (tall ? 0.058 : low ? 0.1 : 0.095) }
+  }
+
+  private drawTeacher(cast: Cast, seconds: number): void {
+    if (cast.showing) this.lesson = cast.showing
+    const fade = 1 - Math.exp(-seconds / 0.12)
+    this.frame += ((cast.lost ? 1 : 0) - this.frame) * fade
+    this.teacher += ((cast.showing && !cast.lost ? (cast.showing.begun ? 0.45 : 1) : 0) - this.teacher) * fade
+    const { lesson } = this
+    if (lesson) this.veil(this.teacher, (g) => teach(g, this.corner, lesson, this.calm))
+    this.veil(this.frame, (g) => framing(g, this.corner, Math.min(this.layout.W * 0.3, this.layout.gap * 5.6)))
+  }
+
+  /** A glove is many strokes, one over the other. To make it pale it is drawn apart, or every stroke would show. */
+  private veil(alpha: number, draw: (g: CanvasRenderingContext2D) => void): void {
+    if (alpha < 0.02) return
+    if (alpha > 0.98) return draw(this.g)
+    const { x, floor, gap } = this.corner
+    const wide = Math.ceil(gap * 7 * this.sharp)
+    const high = Math.ceil(gap * 9 * this.sharp)
+    if (this.apart.width !== wide || this.apart.height !== high) [this.apart.width, this.apart.height] = [wide, high]
+    const [left, top] = [x - gap * 3.5, floor - gap * 8]
+    const g = this.apart.getContext('2d')!
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.clearRect(0, 0, wide, high)
+    g.setTransform(this.sharp, 0, 0, this.sharp, -left * this.sharp, -top * this.sharp)
+    draw(g)
+    this.g.globalAlpha = alpha
+    this.g.drawImage(this.apart, left, top, wide / this.sharp, high / this.sharp)
+    this.g.globalAlpha = 1
   }
 
   private gloveSize(): number {
@@ -249,7 +348,7 @@ export class Scene {
     this.g.fillText(text, x, y)
   }
 
-  private drawStaff(view: View | null, level: number, seconds: number): void {
+  private drawStaff(view: View | null, level: number, seconds: number, lesson: boolean): void {
     const { g } = this
     const { W, gap, middle, now, tall, low } = this.layout
     const end = W * this.ready
@@ -287,7 +386,7 @@ export class Scene {
     this.drawBars(place)
     const started = view !== null && view.mood !== 'waiting' && view.mood !== 'preparing'
     this.drawNotes(place, beat, started)
-    this.drawHold(view, em, seconds, place)
+    this.drawHold(lesson ? null : view, em, seconds, place)
     if (view && view.act === 'playing' && view.mood !== 'waiting' && view.mood !== 'preparing') {
       const want = level * 5.999
       if (Math.abs(want - this.mark - 0.5) > 0.62) this.mark = Math.floor(want)
@@ -364,7 +463,9 @@ export class Scene {
     const size = em * 1.5 * this.hold * breathe
     g.globalAlpha = Math.min(1, this.hold * 1.4)
     g.textAlign = 'center'
-    this.sign(SIGN.fermata, x, Math.min(this.y(8, x), this.y(note.place, x) - gap * 3.4) - gap * 1, size, BRONZE)
+    const y = Math.min(this.y(8, x), this.y(note.place, x) - gap * 3.4) - gap * 1
+    this.sign(SIGN.fermata, x, y, size, BRONZE)
+    this.held = { x, y: y - gap * 0.3 }
     g.textAlign = 'left'
     g.globalAlpha = 1
   }
