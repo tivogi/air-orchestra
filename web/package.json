@@ -15,6 +15,7 @@
     "test": "vitest run",
     "e2e": "node e2e/run.ts",
     "bench": "node bench/run.ts",
+    "films": "node bench/films.ts",
     "report": "node bench/report.ts"
   },
   "devDependencies": {

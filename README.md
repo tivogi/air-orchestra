@@ -21,7 +21,7 @@ What that buys is time. A player that waits to see the landing counts the beats 
 | How long after the hand does the note sound? | 126 to 133 ms | 217 to 236 ms | Medians of 7 scenes, 400 simulated performances each, with 160 ms between the movement and the sound |
 | Does it play exactly the beats conducted? | 98.5% or more in each scene | 97.3% or more | The same performances |
 | Does it wait when the hand waits? | 100.0% of holds; 87.3% if the hand sways |  | 800 and 400 holds |
-| Can it follow professional conductors? | Agreement 0.73, where chance gives 0.23 | 0.74 | 27.4 minutes of Haitink and Mehta |
+| Can it follow professional conductors? | Agreement 0.76, where chance gives 0.23 | 0.78 | 27.4 minutes of Haitink and Mehta |
 | Is it a fist? | Catches 97.4% with 0.5 false alarms per 1,000 hands |  | 201,119 photographs of 4,105 people it never saw |
 
 <!-- end -->
@@ -50,8 +50,8 @@ What forgiving changes, with 400 simulated people whose beat wanders, whose stro
 
 |  | To the letter | Forgiving, the default |
 | --- | --- | --- |
-| Times per minute that the music stops although the hand goes on | 6.6 | 1.6 |
-| Share of that time that the music is stopped | 5.7% | 1.5% |
+| Times per minute that the music stops although the hand goes on | 6.7 | 1.6 |
+| Share of that time that the music is stopped | 5.8% | 1.5% |
 | It waits when the hand really stops | 100.0% (99.0–100.0) | 100.0% (99.0–100.0) |
 | Exact count with a clean hand | 99.8% (98.6–100.0) | 93.2% (90.4–95.3) |
 
@@ -107,7 +107,7 @@ Press D while playing to see the delay of each part and how many notes were late
 
 ## Limits
 
-- **Nobody has tried it yet with their own hand in front of a real camera.** The camera was tested with a filmed hand, and the lesson with simulated people.
+- **One person has tried it with their own hand in front of a real camera: its author.** The orchestra went quiet when the hand sped up, which no test had seen. It is [fixed and measured](docs/EVALUATION.md#9-speeding-up), but one person is one person.
 - It needs reasonable light. At 15 pictures per second it loses or gains a beat in about one performance out of ten.
 - It hears beats, not bars: the direction of the stroke is not used.
 - When it forgives, a quick tempo may bring one more note after you stop.

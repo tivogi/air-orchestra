@@ -132,7 +132,7 @@ export class StrokeReader {
       this.low = { time, height: h }
       if (!still) return null
     }
-    if (!still && h - this.low!.height < Math.max(this.options.least * 0.35, this.noise * 3, this.options.up * this.expected(time))) return null
+    if (!still && h - this.low!.height < Math.max(this.shake(), this.options.up * this.expected(time))) return null
     const size = this.top.height - this.low!.height
     const ictus = still ? this.arrival(size) : this.vertex(this.low!.time)
     const fell = ictus - this.top.time
@@ -150,7 +150,7 @@ export class StrokeReader {
   private isStill(time: number, seconds: number): boolean {
     if (!this.recent.length || time - this.recent[0]!.time < seconds) return false
     const last = this.recent.filter((p) => time - p.time <= seconds).map((p) => p.smooth!)
-    return last.length >= 3 && Math.max(...last) - Math.min(...last) < Math.max(this.options.least * 0.35, this.noise * 3)
+    return last.length >= 3 && Math.max(...last) - Math.min(...last) < this.shake()
   }
 
   /** The hand did not bounce, so the beat was when it got there and not the lowest point. */
@@ -173,6 +173,11 @@ export class StrokeReader {
   /** The smallest movement worth believing. A clean picture lets small gestures through, a noisy one does not. */
   private tremble(): number {
     return Math.max(this.options.least * 0.4, Math.min(this.options.least * 2, this.noise * 7))
+  }
+
+  /** How far a hand that does not move can seem to go. Few pictures per stroke also look like noise, so it has a limit. */
+  private shake(): number {
+    return Math.max(this.options.least * 0.35, Math.min(this.options.least, this.noise * 3))
   }
 
   /**

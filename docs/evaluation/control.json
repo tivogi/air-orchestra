@@ -235,9 +235,9 @@
   "step": {
    "ours": {
     "exact": {
-     "share": 0.995,
-     "from": 0.982,
-     "to": 0.999,
+     "share": 0.998,
+     "from": 0.986,
+     "to": 1,
      "of": 400
     },
     "after_ms": {
@@ -355,7 +355,7 @@
     "after_ms": {
      "p10": 115,
      "median": 129,
-     "p90": 153
+     "p90": 154
     },
     "first_ms": {
      "p10": 127,
@@ -652,7 +652,7 @@
   "most": 6
  },
  "volume": {
-  "rank_correlation": 0.953,
+  "rank_correlation": 0.954,
   "swing_between_beats": 0.002,
   "decibels_gained_by_a_steady_gesture": {
    "0.08": 0.2,
@@ -663,19 +663,19 @@
  "webcams": {
   "15": {
    "exact": {
-    "share": 0.913,
-    "from": 0.857,
-    "to": 0.949,
+    "share": 0.92,
+    "from": 0.865,
+    "to": 0.954,
     "of": 150
    },
    "after_ms": {
     "p10": 102,
     "median": 124,
-    "p90": 186
+    "p90": 181
    },
    "first_ms": {
-    "p10": 118,
-    "median": 163,
+    "p10": 120,
+    "median": 164,
     "p90": 212
    }
   },
@@ -725,7 +725,7 @@
    "after_ms": {
     "p10": 110,
     "median": 132,
-    "p90": 174
+    "p90": 173
    },
    "first_ms": {
     "p10": 107,
@@ -752,6 +752,15 @@
    }
   }
  },
+ "size_with_pace": {
+  "who": [
+   "Abbado",
+   "Bernstein",
+   "Dudamel"
+  ],
+  "strokes": 830,
+  "power": 0.81
+ },
  "real_conductors": {
   "who": [
    "Haitink",
@@ -763,45 +772,45 @@
    "ours": {
     "within_120": {
      "landings": {
-      "share": 0.563,
-      "from": 0.523,
-      "to": 0.605
+      "share": 0.616,
+      "from": 0.573,
+      "to": 0.655
      },
      "notes": {
-      "share": 0.473,
-      "from": 0.432,
-      "to": 0.513
+      "share": 0.514,
+      "from": 0.471,
+      "to": 0.555
      },
      "both": {
-      "share": 0.514,
-      "from": 0.476,
-      "to": 0.554
+      "share": 0.561,
+      "from": 0.517,
+      "to": 0.6
      },
      "of": 1287
     },
     "within_70": {
      "landings": {
-      "share": 0.287,
-      "from": 0.251,
-      "to": 0.321
+      "share": 0.289,
+      "from": 0.249,
+      "to": 0.326
      },
      "notes": {
       "share": 0.241,
-      "from": 0.209,
-      "to": 0.274
+      "from": 0.205,
+      "to": 0.277
      },
      "both": {
-      "share": 0.262,
-      "from": 0.229,
-      "to": 0.295
+      "share": 0.263,
+      "from": 0.225,
+      "to": 0.299
      },
      "of": 1287
     },
     "chance": {
      "landings": {
-      "share": 0.253,
-      "from": 0.245,
-      "to": 0.262
+      "share": 0.255,
+      "from": 0.247,
+      "to": 0.264
      },
      "notes": {
       "share": 0.213,
@@ -809,76 +818,76 @@
       "to": 0.22
      },
      "both": {
-      "share": 0.231,
+      "share": 0.232,
       "from": 0.224,
-      "to": 0.239
+      "to": 0.24
      },
      "of": 25740
     },
     "after_ms": {
-     "p10": 18,
-     "median": 117,
-     "p90": 213
+     "p10": 31,
+     "median": 141,
+     "p90": 224
     }
    },
    "answers": {
     "within_120": {
      "landings": {
-      "share": 0.845,
-      "from": 0.803,
-      "to": 0.885
+      "share": 0.89,
+      "from": 0.861,
+      "to": 0.913
      },
      "notes": {
-      "share": 0.662,
-      "from": 0.622,
-      "to": 0.699
+      "share": 0.699,
+      "from": 0.658,
+      "to": 0.736
      },
      "both": {
-      "share": 0.742,
-      "from": 0.704,
-      "to": 0.779
+      "share": 0.783,
+      "from": 0.748,
+      "to": 0.814
      },
      "of": 1287
     },
     "within_70": {
      "landings": {
-      "share": 0.792,
-      "from": 0.733,
-      "to": 0.85
+      "share": 0.838,
+      "from": 0.8,
+      "to": 0.872
      },
      "notes": {
-      "share": 0.621,
-      "from": 0.576,
-      "to": 0.665
+      "share": 0.658,
+      "from": 0.618,
+      "to": 0.696
      },
      "both": {
-      "share": 0.696,
-      "from": 0.646,
-      "to": 0.744
+      "share": 0.738,
+      "from": 0.699,
+      "to": 0.77
      },
      "of": 1287
     },
     "chance": {
      "landings": {
-      "share": 0.268,
-      "from": 0.259,
-      "to": 0.278
+      "share": 0.267,
+      "from": 0.257,
+      "to": 0.277
      },
      "notes": {
-      "share": 0.21,
-      "from": 0.203,
-      "to": 0.219
+      "share": 0.209,
+      "from": 0.201,
+      "to": 0.218
      },
      "both": {
-      "share": 0.236,
-      "from": 0.228,
-      "to": 0.245
+      "share": 0.235,
+      "from": 0.226,
+      "to": 0.244
      },
      "of": 25740
     },
     "after_ms": {
-     "p10": 182,
-     "median": 238,
+     "p10": 190,
+     "median": 240,
      "p90": 271
     }
    },
@@ -948,37 +957,37 @@
    "ours": {
     "within_120": {
      "landings": {
-      "share": 0.793,
-      "from": 0.756,
-      "to": 0.832
+      "share": 0.824,
+      "from": 0.787,
+      "to": 0.855
      },
      "notes": {
-      "share": 0.675,
-      "from": 0.635,
-      "to": 0.711
+      "share": 0.697,
+      "from": 0.653,
+      "to": 0.734
      },
      "both": {
-      "share": 0.73,
-      "from": 0.691,
-      "to": 0.764
+      "share": 0.755,
+      "from": 0.715,
+      "to": 0.79
      },
      "of": 1287
     },
     "within_70": {
      "landings": {
-      "share": 0.698,
-      "from": 0.65,
-      "to": 0.748
+      "share": 0.732,
+      "from": 0.689,
+      "to": 0.769
      },
      "notes": {
-      "share": 0.594,
-      "from": 0.549,
-      "to": 0.633
+      "share": 0.619,
+      "from": 0.575,
+      "to": 0.655
      },
      "both": {
-      "share": 0.642,
-      "from": 0.596,
-      "to": 0.684
+      "share": 0.67,
+      "from": 0.628,
+      "to": 0.707
      },
      "of": 1287
     },
@@ -989,81 +998,81 @@
       "to": 0.262
      },
      "notes": {
-      "share": 0.215,
-      "from": 0.206,
-      "to": 0.223
+      "share": 0.213,
+      "from": 0.204,
+      "to": 0.221
      },
      "both": {
-      "share": 0.232,
-      "from": 0.223,
-      "to": 0.241
+      "share": 0.231,
+      "from": 0.222,
+      "to": 0.24
      },
      "of": 25740
     },
     "after_ms": {
-     "p10": 154,
-     "median": 215,
-     "p90": 259
+     "p10": 163,
+     "median": 218,
+     "p90": 262
     }
    },
    "answers": {
     "within_120": {
      "landings": {
-      "share": 0.845,
-      "from": 0.803,
-      "to": 0.885
+      "share": 0.89,
+      "from": 0.861,
+      "to": 0.913
      },
      "notes": {
-      "share": 0.662,
-      "from": 0.622,
-      "to": 0.699
+      "share": 0.699,
+      "from": 0.658,
+      "to": 0.736
      },
      "both": {
-      "share": 0.742,
-      "from": 0.704,
-      "to": 0.779
+      "share": 0.783,
+      "from": 0.748,
+      "to": 0.814
      },
      "of": 1287
     },
     "within_70": {
      "landings": {
-      "share": 0.792,
-      "from": 0.733,
-      "to": 0.85
+      "share": 0.838,
+      "from": 0.8,
+      "to": 0.872
      },
      "notes": {
-      "share": 0.621,
-      "from": 0.576,
-      "to": 0.665
+      "share": 0.658,
+      "from": 0.618,
+      "to": 0.696
      },
      "both": {
-      "share": 0.696,
-      "from": 0.646,
-      "to": 0.744
+      "share": 0.738,
+      "from": 0.699,
+      "to": 0.77
      },
      "of": 1287
     },
     "chance": {
      "landings": {
-      "share": 0.268,
-      "from": 0.259,
-      "to": 0.278
+      "share": 0.267,
+      "from": 0.257,
+      "to": 0.277
      },
      "notes": {
-      "share": 0.21,
-      "from": 0.203,
-      "to": 0.219
+      "share": 0.209,
+      "from": 0.201,
+      "to": 0.218
      },
      "both": {
-      "share": 0.236,
-      "from": 0.228,
-      "to": 0.245
+      "share": 0.235,
+      "from": 0.226,
+      "to": 0.244
      },
      "of": 25740
     },
     "after_ms": {
-     "p10": 182,
-     "median": 238,
+     "p10": 190,
+     "median": 240,
      "p90": 271
     }
    },

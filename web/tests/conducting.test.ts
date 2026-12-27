@@ -61,6 +61,63 @@ describe('the orchestra follows the hand', () => {
   })
 })
 
+describe('the orchestra keeps up with a hand that speeds up', () => {
+  const rest: Part = { do: 'rest', seconds: 1.5 }
+  /** Ten easy beats, and then faster by `factor` at once. `shrink` is how much smaller the gesture gets with it. */
+  const hurry = (seed: number, bpm: number, factor: number, shrink = 0) => perform(seed, () => [rest, beats(10, bpm, 0.2), beats(24, bpm * factor, 0.2 * factor ** -shrink)])
+  const options = timing(BEGINNER)
+
+  it.each([1.3, 1.6, 2])('finds the new tempo in four beats: x%s', (factor) => {
+    for (const seed of SEEDS) {
+      const p = hurry(seed, 88, factor)
+      const from = p.strokes[14]!.to
+      const given = p.strokes.filter((s) => s.to > from).length
+      expect(listen(p, options).sounded.filter((t) => t > from + options.lead - 0.1).length).toBeGreaterThanOrEqual(given - 1)
+    }
+  })
+
+  it('goes on when blur hides the hand around every landing', () => {
+    for (const seed of SEEDS) {
+      const p = hurry(seed, 95, 1.7)
+      const hidden = (time: number) => time > p.strokes[9]!.to && p.strokes.some((s) => Math.abs(s.to - time) < 0.045)
+      const heard = listen(p, options, (time) => !hidden(time))
+      const from = p.strokes[14]!.to
+      const given = p.strokes.filter((s) => s.to > from).length
+      expect(heard.sounded.filter((t) => t > from).length / given).toBeGreaterThan(0.9)
+    }
+  })
+
+  it('survives losing the hand at the very first landing', () => {
+    const p = perform(3, () => [rest, beats(12, 100, 0.2)])
+    const { sounded } = listen(p, options, (time) => Math.abs(time - p.strokes[0]!.to) > 0.05)
+    expect(sounded.length).toBeGreaterThan(9)
+  })
+
+  it('hardly ever stops for a hand that flickers, whichever pictures are missing', () => {
+    let [waited, played] = [0, 0]
+    for (let seed = 1; seed <= 60; seed++) {
+      const p = hurry(seed, 70 + (seed % 30), 1 + (seed % 5) / 4)
+      // Blind a third of the time, for 0.12 to 0.3 s each time: many strokes are never seen.
+      const hidden = (time: number) => Math.sin(time * (7 + (seed % 11)) + seed) > 0.5
+      const { sounded, waits } = listen(p, options, (time) => !hidden(time))
+      const [from, to] = [p.strokes[1]!.to, p.strokes.at(-1)!.to]
+      expect(sounded.every(Number.isFinite)).toBe(true)
+      expect(sounded.at(-1)).toBeGreaterThan(p.strokes.at(-4)!.to)
+      waited += waits.reduce((sum, w) => sum + Math.max(0, Math.min(w.to, to) - Math.max(w.from, from)), 0)
+      played += to - from
+    }
+    expect(waited / played).toBeLessThan(0.01)
+  })
+
+  // Real conductors do it: over 829 strokes, one that takes half the time is 57 % as large.
+  it('does not play softer because a faster gesture is smaller', () => {
+    const late = (shrink: number, factor: number) => listen(hurry(5, 88, factor, shrink), options).levels.at(-20)!.level
+    expect(late(0.8, 1.8)).toBeGreaterThan(0.4)
+    // And a gesture that is small for its tempo is still soft.
+    expect(late(2.4, 1.8)).toBeLessThan(0.25)
+  })
+})
+
 describe('what the reviewers broke', () => {
   const rest = (seconds: number): Part => ({ do: 'rest', seconds })
 

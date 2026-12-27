@@ -10,6 +10,10 @@ interface Spread { p10: number; median: number; p90: number }
 interface Followed { exact: Share; after_ms: Spread; first_ms: Spread }
 interface Near { landings: Share; notes: Share; both: Share }
 interface Real { within_120: Near; within_70: Near; chance: Near; after_ms: Spread }
+interface Hurry {
+  cameras: Record<string, { beats_played: number; time_stopped: number; players_who_lose_a_tenth: number; volume_db: { median: number } }>
+  films: { bpm: number; size: number; shutter_ms: number; lost: number; misnamed: number; nobody_conducts: number; beats_played: number; longest_gap_s: number }[]
+}
 type Player = 'ours' | 'answers' | 'runs_on'
 
 const root = new URL('../../', import.meta.url)
@@ -17,6 +21,7 @@ const read = async (file: string) => JSON.parse(await readFile(new URL(`docs/eva
 const control = await read('control')
 const hands = await read('hands')
 const beginners = await read('beginners')
+const [before, now] = [await read('hurry-before'), await read('hurry')] as [Hurry, Hurry]
 
 const pc = (v: number, digits = 1) => `${(v * 100).toFixed(digits)}%`
 const range = (s: Share) => `${pc(s.share)} (${(s.from * 100).toFixed(1)}–${(s.to * 100).toFixed(1)})`
@@ -44,7 +49,21 @@ const forgiving: [string, (c: Clumsy) => string][] = [
   ['It waits when the hand really stops', (c) => range(c.waits)],
   ['Exact count with a clean hand', (c) => range(c.exact_with_a_clean_hand)],
 ]
+const both = (of: (h: Hurry) => string) => [of(before), of(now)]
 const parts: Record<string, string> = {
+  hurry: table(['', 'Before', 'Now'], Object.keys(now.cameras).sort().reverse().flatMap((fps) => {
+    const at = (h: Hurry) => h.cameras[fps]!
+    const camera = `${fps} pictures per second`
+    return [
+      [`Beats that sound, ${camera}`, ...both((h) => pc(at(h).beats_played))],
+      ['People who lose one beat in ten or more', ...both((h) => pc(at(h).players_who_lose_a_tenth))],
+      ['Time that the music is stopped', ...both((h) => pc(at(h).time_stopped))],
+      ['Volume after speeding up', ...both((h) => `${at(h).volume_db.median.toFixed(1)} dB`)],
+    ]
+  })),
+  films: table(['Beats per minute', 'Size of the stroke', 'Shutter', 'Pictures without the hand', 'With the wrong name', 'Beats that sound, before', 'Now'],
+    now.films.map((f, i) => ({ f, old: before.films[i]! })).filter(({ f }) => f.lost + f.misnamed > 0.05)
+      .map(({ f, old }) => [f.bpm, `${f.size * 100}% of the picture`, `${f.shutter_ms} ms`, pc(f.lost, 0), pc(f.misnamed, 0), pc(old.beats_played, 0), pc(f.beats_played, 0)])),
   forgiving: table(['', 'To the letter', 'Forgiving, the default'], forgiving.map(([name, of]) => [name, of(letter), of(kind)])),
   beginners: table(['', 'To the letter', 'Forgiving, the default'], [
     ...forgiving.slice(0, 2),

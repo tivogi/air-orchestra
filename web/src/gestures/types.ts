@@ -16,6 +16,8 @@ export interface Frame {
   other: Hand | null
   /** The hand that beats time went to touch something. The orchestra goes on alone for a while. */
   away?: boolean
+  /** The baton has just gone to the other hand, which is somewhere else. */
+  taken?: boolean
 }
 
 export type GestureEvent =

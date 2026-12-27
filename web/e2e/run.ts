@@ -10,7 +10,7 @@ import { createRequire } from 'node:module'
 import { chromium, type Browser, type Page } from 'playwright-core'
 import { preview } from 'vite'
 import { WORDS } from '../src/words.ts'
-import { PERIOD, darkCamera, fakeCamera } from './fake-camera.ts'
+import { FAST, HURRIED, PERIOD, darkCamera, fakeCamera, seconds as length } from './fake-camera.ts'
 
 const PORT = Number(process.env.PORT ?? 5190)
 const HOME = `http://localhost:${PORT}/`
@@ -69,7 +69,7 @@ const FIRST_TIME = ['?l=en', undefined, undefined, true] as const
 const step = (page: Page) => page.locator('#notes').getAttribute('aria-label')
 const says = (page: Page, words: string, timeout = 5000) => page.waitForFunction((w) => document.querySelector('#direction')!.textContent === w, words, { timeout })
 
-const checks: Record<string, (browser: Browser, camera: Browser, dark: Browser) => Promise<string>> = {
+const checks: Record<string, (browser: Browser, camera: Browser, dark: Browser, hurried: Browser) => Promise<string>> = {
   async 'lesson: the mouse goes through it, and only by doing what it asks'(browser) {
     const { page, asked, errors } = await visit(browser, ...FIRST_TIME)
     await page.locator('#pointer').click()
@@ -393,6 +393,38 @@ const checks: Record<string, (browser: Browser, camera: Browser, dark: Browser) 
     return `${middle} bpm for a real ${60 / PERIOD}; ${gauge.split('\n').slice(0, 3).join(', ')}`
   },
 
+  async 'camera: a hand that speeds up does not silence the orchestra'(_, __, ___, hurried) {
+    const { page, errors } = await visit(hurried)
+    await page.locator('#camera').click()
+    await page.waitForSelector('body[data-act=playing]', { timeout: 60_000 })
+    const film = length(HURRIED)
+    // Two rounds of the film, whatever its place when the page opened.
+    const seen = await page.evaluate(async (ms) => {
+      const out: { bpm: number; waits: boolean }[] = []
+      const end = performance.now() + ms
+      while (performance.now() < end) {
+        out.push({ bpm: Number(document.querySelector('#tempo')!.textContent!.split('=')[1]), waits: document.querySelector('#direction')!.textContent === 'They are waiting for you.' })
+        await new Promise((r) => setTimeout(r, 50))
+      }
+      return out
+    }, film * 2000)
+    const real = 60 / FAST.period
+    const share = (test: (s: (typeof seen)[number]) => boolean) => seen.filter(test).length / seen.length
+    // Without a graphics card there are four or five pictures per beat, and blur hides half of them: 15 % is what can be asked.
+    const fast = share((s) => !s.waits && Math.abs(s.bpm / real - 1) < 0.15)
+    const crawls = share((s) => !s.waits && s.bpm < 60)
+    const waits = share((s) => s.waits)
+    const filmed = { fast: (FAST.beats * FAST.period) / film, still: (HURRIED.before + HURRIED.after) / film }
+    const write = (v: number) => `${Math.round(v * 100)} %`
+    const found = `at ${Math.round(real)} bpm ${write(fast)} of the time for ${write(filmed.fast)} filmed; waiting ${write(waits)} for ${write(filmed.still)} still; crawling ${write(crawls)}`
+    // It needs about three beats to believe the new tempo.
+    assert.ok(fast > filmed.fast * 0.6, found)
+    assert.ok(waits < filmed.still + 0.06, found)
+    assert.ok(crawls < 0.08, found)
+    assert.deepEqual(errors.filter((e) => !/XNNPACK|INFO|W0000|I0000|GL version|gl_context/.test(e)), [])
+    return found
+  },
+
   async 'camera lesson: a filmed hand is found, bounces and moves on'(_, camera) {
     const { page, errors } = await visit(camera, ...FIRST_TIME)
     await page.locator('#camera').click()
@@ -484,12 +516,12 @@ const filmed = (file: string) => chromium.launch({
   ...options,
   args: [...options.args, '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${file}`],
 })
-const [camera, dark] = [await filmed(video), await filmed(await darkCamera(browser, results))]
+const [camera, dark, hurried] = [await filmed(video), await filmed(await darkCamera(browser, results)), await filmed(await fakeCamera(browser, results, HURRIED))]
 let failed = 0
 const chosen = Object.entries(checks).filter(([name]) => !wanted.length || wanted.some((w) => name.startsWith(w)))
 const run = async ([name, check]: (typeof chosen)[number]) => {
   try {
-    console.log(`ok    ${name} (${await check(browser, camera, dark)})`)
+    console.log(`ok    ${name} (${await check(browser, camera, dark, hurried)})`)
   } catch (error) {
     failed++
     console.log(`FAIL  ${name}\n      ${(error as Error).message.split('\n').slice(0, process.env.LONG ? 400 : 14).join('\n      ')}`)
@@ -501,6 +533,6 @@ const rest = chosen.filter((c) => !alone.includes(c))
 for (const c of alone) await run(c)
 await Promise.all(rest.filter((_, i) => i % 2 === 0).map(run))
 await Promise.all(rest.filter((_, i) => i % 2 === 1).map(run))
-await Promise.all([browser.close(), camera.close(), dark.close()])
+await Promise.all([browser.close(), camera.close(), dark.close(), hurried.close()])
 await server.close()
 process.exit(failed ? 1 : 0)

@@ -69,7 +69,7 @@ Press D to see them, with the number of notes that were late. Most of the delay 
 |---|---|
 | No camera, no permission, camera in use | Says which one it was, and offers the mouse and the keyboard with the same music |
 | The person starts with the "wrong" hand | After 0.4 seconds, that hand takes the baton |
-| The detector swaps the names of the hands | Where each hand was weighs more than its name |
+| The detector swaps the names of the hands | Where each hand was decides, and whoever beats time conducts ([0010](adr/0010-whoever-beats-time-conducts.md)) |
 | The hand leaves the picture | The orchestra goes on for two seconds, then holds the chord, and after five it fades. A message says what to fix, with a drawing of where to stand |
 | There is little light | The worker measures the average light of the picture, twelve dots in one of every fifteen pictures, and only that number leaves it |
 | A beginner moves sideways, or too little | The lookout says which one, if no stroke was understood in 2.4 seconds |
@@ -86,7 +86,7 @@ There are no analytics. The only things stored are the language and whether the 
 
 ## Tests
 
-- **Gestures:** simulated conductors, trembling, lost pictures, swapped hands, left-handed people, resting and swaying hands, a steady volume, beating in two.
+- **Gestures:** simulated conductors, trembling, lost pictures, swapped hands, hands that speed up, 16 films of a hand at several speeds and lights, left-handed people, resting and swaying hands, a steady volume, beating in two.
 - **Mouse and finger:** when they are a baton and when they are going to a button.
 - **The first lesson:** a simulated person in front of a 30-picture webcam reads, thinks for a second and does it: with 20 different ones, the whole lesson passes. Six others do everything except one gesture, and each one stays at that step for as long as the test lasts. A camera that loses pictures confuses the tempo, so "faster" asks the hand as well as the orchestra: 3 of 200 simulated people with a very bad camera still go past without doing it.
 - **The lookout:** darkness, distance, edge, sideways and tiny movements, and silence with somebody who rests.

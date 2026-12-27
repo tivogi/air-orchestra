@@ -9,7 +9,7 @@ import { CONDUCTOR, VISITOR, timing } from '../src/gestures/podium.ts'
 import { perform, type Part, type Performance, type Webcam } from '../src/ghost/conducting.ts'
 import { Random } from '../src/ghost/random.ts'
 import { answer, listen, runOn } from './listen.ts'
-import { CLOSED, PRACTICE, followReal, realRuns } from './real.ts'
+import { CLOSED, PRACTICE, followReal, realRuns, sizeWithPace } from './real.ts'
 import { IDLE, SCENES, SWAYING } from './scenes.ts'
 import { quantile, share } from './score.ts'
 
@@ -103,6 +103,7 @@ const webcams = Object.fromEntries(Object.entries(cameras).map(([name, set]) =>
 
 const who = publish ? CLOSED : PRACTICE
 const runs = realRuns(who)
+const practice = realRuns(PRACTICE) // a setting comes from here, so it is never measured on the closed ones
 const real = runs && {
   who, recordings: runs.length, minutes: Number((runs.reduce((sum, r) => sum + r.y.length / r.fps, 0) / 60).toFixed(1)),
   visitor: followReal(runs, visitor), conductor: followReal(runs, conductor),
@@ -115,7 +116,7 @@ const report = {
   holds: { still: share(still.filter((n) => n === 0).length, still.length), swaying: share(swaying.filter((n) => n === 0).length, swaying.length), notes_while_swaying: quantile(swaying, 0.5), notes_by_a_tempo_that_runs_on: quantile(during(SCENES.hold!, runOn), 0.5) },
   idle, notes_without_a_hand: { median: quantile(alone, 0.5), most: Math.max(...alone) },
   volume: { rank_correlation: Number(spearman(wanted, got).toFixed(3)), swing_between_beats: Number(quantile(swing, 0.5).toFixed(3)), decibels_gained_by_a_steady_gesture: drift },
-  webcams, real_conductors: real,
+  webcams, size_with_pace: practice && { who: PRACTICE, ...sizeWithPace(practice) }, real_conductors: real,
 }
 console.log(JSON.stringify(report, null, 1))
 if (publish) {

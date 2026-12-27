@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import type { PodiumOptions } from '../src/gestures/podium.ts'
+import { StrokeReader } from '../src/gestures/stroke.ts'
 import { Random } from '../src/ghost/random.ts'
 import { answer, listen, runOn } from './listen.ts'
 import { quantile } from './score.ts'
@@ -82,4 +83,30 @@ function summary(counts: Count[]) {
     return { share: round(of[i]), from: round(quantile(all, 0.025)), to: round(quantile(all, 0.975)) }
   }
   return { landings: at(0), notes: at(1), both: at(2), of: counts.reduce((s, c) => s + c.landings, 0) }
+}
+
+/**
+ * How the size of a stroke goes with the time it takes: size = time to this power. The strokes are
+ * those the page reads, and each one is compared with the usual one of its own recording, so nobody
+ * counts as large for standing nearer. A gap over a second and a half is a pause, not a slow beat.
+ */
+export function sizeWithPace(runs: Run[]): { strokes: number; power: number } {
+  const pairs = runs.flatMap(({ y, fps }) => {
+    const reader = new StrokeReader()
+    const strokes: [time: number, size: number][] = []
+    let last = -Infinity
+    y.forEach((v, i) => {
+      const event = reader.next(i / fps, 1 - v)
+      if (event?.type !== 'beat') return
+      const gap = event.ictus - last
+      if (gap > 0.25 && gap < 1.5) strokes.push([Math.log(gap), Math.log(event.size)])
+      last = event.ictus
+    })
+    if (strokes.length < 12) return [] // too few to know what is usual there
+    const usual = (k: 0 | 1) => strokes.reduce((sum, s) => sum + s[k], 0) / strokes.length
+    const [time, size] = [usual(0), usual(1)]
+    return strokes.map((s) => [s[0] - time, s[1] - size] as const)
+  })
+  const power = pairs.reduce((sum, [t, s]) => sum + t * s, 0) / pairs.reduce((sum, [t]) => sum + t * t, 0)
+  return { strokes: pairs.length, power: Number(power.toFixed(2)) }
 }

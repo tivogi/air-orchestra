@@ -11,3 +11,4 @@
 | [0007](0007-a-small-classifier-for-the-fist.md) | A small classifier for the fist | Accepted |
 | [0008](0008-our-own-sound.md) | Web Audio without a library | Accepted |
 | [0009](0009-forgive-by-default.md) | Forgive by default, and teach by doing | Accepted |
+| [0010](0010-whoever-beats-time-conducts.md) | Whoever beats time conducts | Accepted |

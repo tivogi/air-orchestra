@@ -87,6 +87,8 @@ export class Podium {
   private decided = 0
   private lostAt: number | null = null
   private backAt: number | null = null
+  /** The last landing happened while the hand was out of sight. */
+  private unseen = false
   /** The hand moves, whether or not a stroke is understood. */
   private restless = false
   /** Beats that went by without a stroke since the last one. */
@@ -150,7 +152,10 @@ export class Podium {
   /** The hand is there to be followed, or not. When it comes back it gets one beat to fall. */
   seen(time: number, visible: boolean): void {
     if (!visible) {
-      this.lostAt ??= time
+      // Seen for an instant, and moving: still the same hand conducting behind the blur.
+      if (this.lostAt === null || (this.backAt !== null && this.restless)) this.lostAt = time
+      // The hand was coming down, so it lands out of sight. Its beat may have sounded already, a little early.
+      if (this.promise !== null || this.soundedAt - this.options.lead - this.lastIctus > 0.5 * this.period) this.unseen = true
       this.backAt = null
     } else if (this.lostAt !== null) {
       this.backAt ??= time
@@ -225,8 +230,10 @@ export class Podium {
       this.clock.start(from, period)
       return
     }
-    const byHand = this.lastIctus + (top - this.lastIctus) / this.lift
-    if (byHand - this.lastIctus < 0.55 * this.period) return // too soon: a rebound, not a beat
+    // A landing that nobody saw is not the start of this stroke: the beat that sounded for it is.
+    const last = this.unseen ? this.soundedAt - this.options.lead : this.lastIctus
+    const byHand = last + (top - last) / this.lift
+    if (byHand - last < 0.55 * this.period) return // too soon: a rebound, not a beat
     if (this.late(byHand)) return
     this.promise = this.settle(byHand, 1)
     this.promised = this.nextBeat()
@@ -286,6 +293,7 @@ export class Podium {
       this.clock.hear(ictus)
     }
     this.lastIctus = ictus
+    this.unseen = false
     this.forgiven = 0
   }
 

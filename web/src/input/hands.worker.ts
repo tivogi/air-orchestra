@@ -1,4 +1,5 @@
 import { FilesetResolver, HandLandmarker, type HandLandmarkerResult } from '@mediapipe/tasks-vision'
+import { BARS } from './bars.ts'
 import type { Seen } from './assign.ts'
 
 /** Finds hands away from the page's thread, so that the drawing and the sound never wait for it. */
@@ -39,9 +40,7 @@ self.onmessage = async ({ data }: MessageEvent<Ask>) => {
           baseOptions: { modelAssetPath: `${data.base}/hand_landmarker.task`, delegate },
           runningMode: 'VIDEO',
           numHands: 2,
-          minHandDetectionConfidence: 0.5,
-          minHandPresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5,
+          ...BARS,
         })
       engine = hasGraphics() ? 'GPU' : 'CPU'
       finder = await open(engine).catch(() => open((engine = 'CPU')))

@@ -10,6 +10,8 @@ export type Seats = (x: number, y: number) => number | null
 /** A closed hand must stay closed, and a pointing hand must stay there, to count. */
 const FIST_FOR = 0.12
 const POINT_FOR = 0.22
+/** Blur hides a fast hand for up to four pictures. After that it is the same hand, still on its way. */
+const BLINK = 0.2
 
 export interface Heard {
   slices: Slice[]
@@ -30,6 +32,7 @@ export class Maestro {
   private readonly seats: Seats
   private lift: { from: number; top: number } | null = null
   private visible = false
+  private seenAt = -Infinity
   /** The hand went to touch something and has not beaten time since. */
   private wasAway = false
   private fistSince: number | null = null
@@ -70,16 +73,18 @@ export class Maestro {
   private mood: Mood = 'waiting'
 
   step(frame: Frame): Heard {
-    const { time, baton, other, away = false } = frame
+    const { time, baton, other, away = false, taken = false } = frame
     const events: GestureEvent[] = []
     const before = this.mood
+    if (taken) this.reader.reset()
     if ((baton !== null) !== this.visible) {
       if (this.visible) events.push({ type: 'hand_lost', time })
       else if (time > 0) events.push({ type: 'hand_back', time })
-      // Points from before the gap would look like a jump of the hand.
-      if (baton) this.reader.reset()
+      // Points from long before the gap would look like a jump of the hand.
+      if (baton && time - this.seenAt > BLINK) this.reader.reset()
       this.visible = baton !== null
     }
+    if (baton) this.seenAt = time
     this.podium.seen(time, baton !== null && !away)
     if (baton) this.readBaton(time, 1 - baton.y, away, events)
     this.podium.moves(baton !== null && !away && !this.reader.resting(time))
@@ -102,12 +107,14 @@ export class Maestro {
       if (event.type === 'beat') {
         if (this.lift) this.podium.learn(this.lift.from, this.lift.top, event.ictus)
         this.lift = null
-        // The first stroke after touching something started down there: its size says nothing about loud or soft.
-        if (!away && !this.wasAway) this.dynamics.stroke(event.size)
-        this.wasAway = false
         events.push({ type: 'beat', time, ictus: event.ictus, size: event.size })
       }
       if (!away) this.podium.stroke(event)
+      if (event.type === 'beat') {
+        // The first stroke after touching something started down there: its size says nothing about loud or soft.
+        if (!away && !this.wasAway) this.dynamics.stroke(event.size, this.podium.period)
+        this.wasAway = false
+      }
     }
     if (away) {
       this.wasAway = true

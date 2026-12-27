@@ -64,6 +64,12 @@ export class BeatClock {
     const [at, period] = this.state
     const wait = time - at
     if (this.heard === 0) return this.lock(time, period, 1)
+    // Two gaps in a row that are equal to each other and not to ours are a new tempo. Without this, somebody who
+    // suddenly beats twice as fast looks like somebody who beats well and adds a stroke in the middle.
+    if (this.odd !== null) {
+      const [one, two] = [this.odd - at, time - this.odd]
+      if (one > 0 && one < 0.8 * period && Math.abs(one - two) < 0.2 * two && two === this.sane(two)) return this.lock(time, wait / 2, 2)
+    }
     const beats = Math.max(1, Math.round(wait / this.step()))
     const next = this.after(beats)
     const miss = (time - next.state[0]) / period

@@ -1,0 +1,190 @@
+{
+ "conductors": "new",
+ "first_seed": 40001,
+ "performances": 400,
+ "fast_beats": 32,
+ "cameras": {
+  "14": {
+   "beats_played": 0.993,
+   "time_stopped": 0.001,
+   "players_who_lose_a_tenth": 0.003,
+   "longest_gap_s": 0.74,
+   "volume_db": {
+    "p10": -3.3,
+    "median": -0.8
+   }
+  },
+  "30": {
+   "beats_played": 0.994,
+   "time_stopped": 0,
+   "players_who_lose_a_tenth": 0,
+   "longest_gap_s": 0.72,
+   "volume_db": {
+    "p10": -2.4,
+    "median": -0.6
+   }
+  }
+ },
+ "films": [
+  {
+   "bpm": 100,
+   "size": 0.18,
+   "shutter_ms": 10,
+   "lost": 0,
+   "misnamed": 0,
+   "nobody_conducts": 0,
+   "beats_played": 1,
+   "longest_gap_s": 0.6
+  },
+  {
+   "bpm": 100,
+   "size": 0.18,
+   "shutter_ms": 33,
+   "lost": 0,
+   "misnamed": 0,
+   "nobody_conducts": 0,
+   "beats_played": 1,
+   "longest_gap_s": 0.6
+  },
+  {
+   "bpm": 100,
+   "size": 0.32,
+   "shutter_ms": 10,
+   "lost": 0,
+   "misnamed": 0,
+   "nobody_conducts": 0,
+   "beats_played": 1,
+   "longest_gap_s": 0.6
+  },
+  {
+   "bpm": 100,
+   "size": 0.32,
+   "shutter_ms": 33,
+   "lost": 0,
+   "misnamed": 0.28,
+   "nobody_conducts": 0,
+   "beats_played": 1,
+   "longest_gap_s": 0.6
+  },
+  {
+   "bpm": 143,
+   "size": 0.18,
+   "shutter_ms": 10,
+   "lost": 0,
+   "misnamed": 0,
+   "nobody_conducts": 0,
+   "beats_played": 1,
+   "longest_gap_s": 0.43
+  },
+  {
+   "bpm": 143,
+   "size": 0.18,
+   "shutter_ms": 33,
+   "lost": 0,
+   "misnamed": 0.01,
+   "nobody_conducts": 0,
+   "beats_played": 1,
+   "longest_gap_s": 0.43
+  },
+  {
+   "bpm": 143,
+   "size": 0.32,
+   "shutter_ms": 10,
+   "lost": 0,
+   "misnamed": 0,
+   "nobody_conducts": 0,
+   "beats_played": 1,
+   "longest_gap_s": 0.44
+  },
+  {
+   "bpm": 143,
+   "size": 0.32,
+   "shutter_ms": 33,
+   "lost": 0.13,
+   "misnamed": 0.41,
+   "nobody_conducts": 0,
+   "beats_played": 1,
+   "longest_gap_s": 0.47
+  },
+  {
+   "bpm": 182,
+   "size": 0.18,
+   "shutter_ms": 10,
+   "lost": 0,
+   "misnamed": 0,
+   "nobody_conducts": 0,
+   "beats_played": 1,
+   "longest_gap_s": 0.34
+  },
+  {
+   "bpm": 182,
+   "size": 0.18,
+   "shutter_ms": 33,
+   "lost": 0,
+   "misnamed": 0.23,
+   "nobody_conducts": 0,
+   "beats_played": 1,
+   "longest_gap_s": 0.34
+  },
+  {
+   "bpm": 182,
+   "size": 0.32,
+   "shutter_ms": 10,
+   "lost": 0.13,
+   "misnamed": 0.03,
+   "nobody_conducts": 0,
+   "beats_played": 1,
+   "longest_gap_s": 0.35
+  },
+  {
+   "bpm": 182,
+   "size": 0.32,
+   "shutter_ms": 33,
+   "lost": 0.29,
+   "misnamed": 0.34,
+   "nobody_conducts": 0,
+   "beats_played": 1,
+   "longest_gap_s": 0.41
+  },
+  {
+   "bpm": 222,
+   "size": 0.18,
+   "shutter_ms": 10,
+   "lost": 0,
+   "misnamed": 0,
+   "nobody_conducts": 0,
+   "beats_played": 1,
+   "longest_gap_s": 0.28
+  },
+  {
+   "bpm": 222,
+   "size": 0.18,
+   "shutter_ms": 33,
+   "lost": 0.01,
+   "misnamed": 0.4,
+   "nobody_conducts": 0,
+   "beats_played": 1,
+   "longest_gap_s": 0.28
+  },
+  {
+   "bpm": 222,
+   "size": 0.32,
+   "shutter_ms": 10,
+   "lost": 0.22,
+   "misnamed": 0.04,
+   "nobody_conducts": 0,
+   "beats_played": 1,
+   "longest_gap_s": 0.32
+  },
+  {
+   "bpm": 222,
+   "size": 0.32,
+   "shutter_ms": 33,
+   "lost": 0.35,
+   "misnamed": 0.35,
+   "nobody_conducts": 0,
+   "beats_played": 0.93,
+   "longest_gap_s": 0.38
+  }
+ ]
+}

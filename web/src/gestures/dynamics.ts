@@ -4,6 +4,13 @@ const USUAL = 0.55
 const RANGE = Math.log(5)
 /** Two bars are enough to know how large somebody's usual gesture is. */
 const FIRST = 8
+/**
+ * Whoever beats faster makes a smaller gesture, and does not mean softer: over
+ * 830 strokes of Abbado, Bernstein and Dudamel, as this page reads them, size
+ * goes with the time of the beat to the power of 0.8 (`size_with_pace` in the
+ * results of the bench).
+ */
+const HASTE = 0.8
 
 /**
  * Loud and soft come from the size of the stroke, as in real conducting. Height
@@ -15,24 +22,39 @@ const FIRST = 8
  */
 export class Dynamics {
   private readonly first: number[] = []
+  private readonly paces: number[] = []
+  private usual = 0
+  private pace = 0
   private soft = 0
   private loud = 0
   private goal = USUAL
   private now = USUAL
   private time = 0
 
-  stroke(size: number): void {
-    const s = Math.log(size)
-    if (this.first.length < FIRST) {
-      this.first.push(s)
-      const usual = middle(this.first)
-      this.soft = usual - USUAL * RANGE
-      this.loud = usual + (1 - USUAL) * RANGE
-    }
+  /** `period` is the tempo it was made at, in seconds per beat. */
+  stroke(size: number, period: number): void {
+    const s = this.meant(Math.log(size), Math.log(period))
     // A gesture out of the range opens it, so there is always somewhere to go.
-    else if (s > this.loud) this.loud += (s - this.loud) * 0.6
+    if (s > this.loud) this.loud += (s - this.loud) * 0.6
     else if (s < this.soft) this.soft += (s - this.soft) * 0.6
     this.goal = clamp((s - this.soft) / (this.loud - this.soft))
+  }
+
+  /** The size without the part that the tempo explains. It never turns a gesture that did not change into a louder or a softer one. */
+  private meant(size: number, pace: number): number {
+    if (this.first.length < FIRST) {
+      this.first.push(size)
+      this.paces.push(pace)
+      this.usual = middle(this.first)
+      this.pace = middle(this.paces)
+      this.soft = this.usual - USUAL * RANGE
+      this.loud = this.usual + (1 - USUAL) * RANGE
+      return size
+    }
+    const change = size - this.usual
+    const explained = HASTE * (pace - this.pace)
+    if (change * explained <= 0) return size
+    return this.usual + Math.sign(change) * Math.max(0, Math.abs(change) - Math.abs(explained))
   }
 
   /** Louder or softer by hand, for whoever plays with the keyboard. */

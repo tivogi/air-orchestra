@@ -319,9 +319,9 @@ function home(): void {
 /** The camera sees less than the arms can reach, so the middle of the picture is the whole screen. */
 const wide = (v: number, from: number, to: number) => Math.max(0.02, Math.min(0.98, (v - from) / (to - from)))
 
-function see({ time: taken, seen, light: seenLight }: Sight): void {
-  const time = taken - skipped
-  const { baton, other } = keeper.next(time, seen)
+function see({ time: shot, seen, light: seenLight }: Sight): void {
+  const time = shot - skipped
+  const { baton, other, taken } = keeper.next(time, seen)
   raw = { baton, other }
   light = seenLight
   span = Math.max(0, ...seen.map(({ points }) => Math.max(...points.map((p) => p[1])) - Math.min(...points.map((p) => p[1]))))
@@ -332,7 +332,7 @@ function see({ time: taken, seen, light: seenLight }: Sight): void {
   const free = other && { x: reach!, y: wide(other.y, 0.12, 0.88), fist: other.fist }
   hands = { baton: baton && { x: wide(baton.x, 0.08, 0.92), y: baton.y, fist: baton.fist }, other: free }
   concert.adjust(camera!.path + heardAt!.delay)
-  advance({ time, baton, other: free })
+  advance({ time, baton, other: free, taken })
 }
 
 function advance(frame: Frame): void {
