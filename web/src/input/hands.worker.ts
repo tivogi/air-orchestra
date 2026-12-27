@@ -25,9 +25,12 @@ const ENOUGH = 15
 let looked = 0
 let spent = 0
 
-/** Browsers can imitate a graphics card with the processor, ten times slower than using the processor well. */
+/** Browsers can imitate a graphics card with the processor, ten times slower than using the processor well. Not all of them admit it, so the name is read too. */
 function hasGraphics(): boolean {
-  return new OffscreenCanvas(1, 1).getContext('webgl2', { failIfMajorPerformanceCaveat: true }) !== null
+  const gl = new OffscreenCanvas(1, 1).getContext('webgl2', { failIfMajorPerformanceCaveat: true })
+  if (!gl) return false
+  const name = String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER))
+  return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name)
 }
 let open: (delegate: 'GPU' | 'CPU') => Promise<HandLandmarker>
 
@@ -57,7 +60,8 @@ self.onmessage = async ({ data }: MessageEvent<Ask>) => {
     say({ type: 'hands', time: data.time, seen: read(result), light })
     if (engine === 'GPU' && looked < ENOUGH && ++looked > WARM) {
       spent += performance.now() - start
-      if (looked === ENOUGH && spent / (ENOUGH - WARM) > SLOW) {
+      // As soon as the time for all of them is gone, without waiting for the last one.
+      if (spent > SLOW * (ENOUGH - WARM)) {
         const slow = finder
         finder = await open((engine = 'CPU'))
         slow.close()
