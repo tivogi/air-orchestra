@@ -7,7 +7,7 @@
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { chromium, type Browser, type Page } from 'playwright-core'
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core'
 import { preview } from 'vite'
 import { WORDS } from '../src/words.ts'
 import { FAST, HURRIED, PERIOD, darkCamera, fakeCamera, seconds as length } from './fake-camera.ts'
@@ -49,10 +49,14 @@ async function faults(page: Page): Promise<string[]> {
 }
 
 interface Visit { page: Page; asked: string[]; errors: string[] }
+/** The ones still open. A page left behind keeps looking for hands and takes the processor from the next check. */
+const visits: BrowserContext[] = []
+const leave = () => Promise.all(visits.splice(0).map((v) => v.close()))
 
 /** `lesson` is somebody who comes for the first time. The other checks are about somebody who already had the lesson. */
 async function visit(browser: Browser, query = '?l=en', size = { width: 1280, height: 720 }, permissions = ['camera'], lesson = false): Promise<Visit> {
   const context = await browser.newContext({ viewport: size, permissions })
+  visits.push(context)
   if (!lesson) await context.addInitScript(() => localStorage.setItem('lesson', 'done'))
   const page = await context.newPage()
   const asked: string[] = []
@@ -370,6 +374,11 @@ const checks: Record<string, (browser: Browser, camera: Browser, dark: Browser, 
     return `${sizes.length} screens, 2 languages`
   },
 
+  async 'camera: a hand is found, however slow the computer'(_, camera) {
+    const ms = await pace(camera)
+    return `${ms} ms from the camera to the answer`
+  },
+
   async 'camera: a filmed hand conducts'(_, camera) {
     const { page, asked, errors } = await visit(camera)
     await page.keyboard.press('d')
@@ -508,6 +517,28 @@ const checks: Record<string, (browser: Browser, camera: Browser, dark: Browser, 
   },
 }
 
+/**
+ * These follow a hand in real time, so they need a computer that can. The free machines of GitHub have
+ * no graphics card and take 400 ms per picture; the computer where this was written, without its card, 75.
+ * There, these are not measured and say so. The hand still has to be found.
+ */
+const LIVE = ['camera: a filmed hand conducts', 'camera: a hand that speeds up does not silence the orchestra', 'camera lesson: a filmed hand is found, bounces and moves on']
+const ENOUGH = 200
+let measured: number | null = null
+/** Milliseconds from the camera to the answer, once the page has heard a tempo in the filmed hand. */
+async function pace(camera: Browser): Promise<number> {
+  if (measured !== null) return measured
+  const { page } = await visit(camera)
+  await page.keyboard.press('d')
+  await page.locator('#camera').click()
+  await page.waitForFunction(() => /= *\d/.test(document.querySelector('#tempo')!.textContent!), null, { timeout: 60_000 })
+  await page.waitForTimeout(4000)
+  const gauge = await text(page, 'gauge')
+  measured = Number(/camera to answer (\d+) ms/.exec(gauge)?.[1] ?? NaN)
+  assert.ok(measured > 0, gauge)
+  return measured
+}
+
 const wanted = process.argv.slice(2)
 const server = await preview({ preview: { port: PORT, strictPort: true } })
 const browser = await chromium.launch(options)
@@ -521,6 +552,11 @@ let failed = 0
 const chosen = Object.entries(checks).filter(([name]) => !wanted.length || wanted.some((w) => name.startsWith(w)))
 const run = async ([name, check]: (typeof chosen)[number]) => {
   try {
+    if (LIVE.includes(name)) {
+      const ms = await pace(camera)
+      await leave()
+      if (ms > ENOUGH) return console.log(`--    ${name} (not measured: this computer takes ${ms} ms per picture, and it needs ${ENOUGH})`)
+    }
     console.log(`ok    ${name} (${await check(browser, camera, dark, hurried)})`)
   } catch (error) {
     failed++
@@ -530,7 +566,10 @@ const run = async ([name, check]: (typeof chosen)[number]) => {
 // The ones that find hands, or that give beats at an exact moment, need the processor for themselves, and the one that opens 32 pages would slow the rest down. The others do not share anything, so they go in two groups.
 const alone = chosen.filter(([name]) => /^(camera|lesson|mouse)/.test(name))
 const rest = chosen.filter((c) => !alone.includes(c))
-for (const c of alone) await run(c)
+for (const c of alone) {
+  await run(c)
+  await leave()
+}
 await Promise.all(rest.filter((_, i) => i % 2 === 0).map(run))
 await Promise.all(rest.filter((_, i) => i % 2 === 1).map(run))
 await Promise.all([browser.close(), camera.close(), dark.close(), hurried.close()])
