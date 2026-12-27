@@ -123,7 +123,7 @@ Press D while playing to see the delay of each part and how many notes were late
 - When the hand leaves the picture the orchestra goes on for two seconds, about four notes, and then waits.
 - Bluetooth headphones add a delay that no page can remove.
 - Nobody has measured yet whether it feels good. The figures say it is early and exact, which is not the same.
-- Without a graphics card there are four or five pictures per beat. It works, but when the hand speeds up all at once the orchestra sometimes takes several beats to believe it.
+- On a computer without a graphics card that is also slow, it follows a calm hand, but when the hand jumps to a fast tempo the orchestra can crawl for a while. It needs to look at one of every two pictures of the camera, about 15 per second, because blur hides half of them.
 
 ## Credits
 

@@ -511,7 +511,7 @@ function gauge(): void {
   const late = orchestra?.late ?? []
   $('gauge').textContent = [
     `screen ${pace.length} fps`,
-    camera ? `camera to answer ${ms(camera.path)} (${camera.engine})` : `hands: ${way}`,
+    camera ? `camera to answer ${ms(camera.path)} (${camera.engine}), ${camera.pictures} pictures` : `hands: ${way}`,
     heardAt ? `speaker ${ms(heardAt.delay)}` : '',
     late.length ? `late notes ${late.filter((s) => s > 0.005).length} of the last ${late.length}, worst ${ms(Math.max(...late))}` : '',
     view ? `beat ${view.beat.toFixed(2)}  ${Math.round(60 / view.period)} bpm  ${view.mood}  level ${view.level.toFixed(2)}` : '',
