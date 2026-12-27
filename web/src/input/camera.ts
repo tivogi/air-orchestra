@@ -1,5 +1,7 @@
 import type { Seen } from './assign.ts'
 import type { Answer, Ask } from './hands.worker.ts'
+// oxlint-disable-next-line import/default -- Vite answers with the address of the worker, not with its code
+import reader from './hands.worker.ts?worker&url'
 
 export type Trouble = 'denied' | 'missing' | 'busy' | 'broken'
 
@@ -11,6 +13,17 @@ export interface Sight {
   light: number
 }
 
+const FILE = new URL(reader, import.meta.url).href
+
+/**
+ * A worker that starts from a file obeys the headers of the host, and some hosts send none. One that starts
+ * from a few words of this page obeys the page, which may only talk to its own address.
+ */
+function underOurRules(): Worker {
+  const words = URL.createObjectURL(new Blob([`import ${JSON.stringify(FILE)}`], { type: 'text/javascript' }))
+  return new Worker(words, { type: 'module' })
+}
+
 /**
  * The camera. Its pictures go to a worker of this same page and are thrown away
  * there. There is nothing here that could send them anywhere, and the policy of
@@ -18,7 +31,7 @@ export interface Sight {
  */
 export class Camera {
   private readonly video = document.createElement('video')
-  private readonly worker = new Worker(new URL('./hands.worker.ts', import.meta.url), { type: 'module' })
+  private worker = underOurRules()
   private stream: MediaStream | null = null
   private busy = false
   private closed = false
@@ -64,10 +77,17 @@ export class Camera {
     this.worker.terminate()
   }
 
-  private startWorker(): Promise<void> {
+  private startWorker(again = true): Promise<void> {
     return new Promise((resolve, reject) => {
       const wait = setTimeout(() => reject(new Error('the detector did not start')), 30_000)
-      this.worker.onerror = () => reject(new Error('the detector did not start'))
+      this.worker.onerror = () => {
+        clearTimeout(wait)
+        if (!again) return reject(new Error('the detector did not start'))
+        // A browser that does not start workers from words still can from the file.
+        this.worker.terminate()
+        this.worker = new Worker(FILE, { type: 'module' })
+        resolve(this.startWorker(false))
+      }
       this.worker.onmessage = ({ data }: MessageEvent<Answer>) => {
         if (data.type === 'ready') {
           clearTimeout(wait)

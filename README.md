@@ -2,6 +2,8 @@
 
 Move your hand in front of a webcam as if you were bouncing a ball, and an orchestra plays Beethoven's Ode to Joy with you. It speeds up with you, gets louder with you, and when you hold still, it waits. You do not need to know any music: the page teaches you while you play.
 
+**[Conduct it](https://tivogi.github.io/air-orchestra/)** in your browser, with a webcam, the mouse or the space bar.
+
 ![A gloved hand beats time with a baton and the staff bends with it. It speeds up, grows, and stops: the orchestra holds its chord](docs/img/conduct.gif)
 
 The whole story, 33 seconds with sound. The hand in it follows a script.
@@ -109,7 +111,7 @@ npm test           # gestures, score, sound and staff, without a camera
 npm run build && npm run e2e    # the finished page in a real browser, with a filmed hand
 ```
 
-Press D while playing to see the delay of each part and how many notes were late. To publish it, build with `SITE=https://your.address` so that shared links have their picture.
+Press D while playing to see the delay of each part and how many notes were late.
 
 ## Limits
 

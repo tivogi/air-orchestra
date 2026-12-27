@@ -446,29 +446,39 @@ const checks: Record<string, (browser: Browser, camera: Browser, dark: Browser, 
     return text(page, 'why')
   },
 
-  async 'privacy: neither the page nor its worker can talk to anybody else'(browser) {
-    const { page, asked } = await visit(browser)
-    const answers = await page.evaluate(async () => {
-      const attempt = (f: () => Promise<unknown>) => f().then(() => 'sent', () => 'blocked')
-      const worker = document.querySelector<HTMLScriptElement>('script[type=module]')!
-      const source = await (await fetch(worker.src)).text()
-      const file = source.match(/assets\/(hands\.worker-[\w-]+\.js)/)?.[1] ?? source.match(/hands\.worker-[\w-]+\.js/)![0]
-      const headers = (await fetch(new URL(`assets/${file.replace('assets/', '')}`, location.href))).headers
+  // Served without headers, like GitHub Pages does: the page has to carry its own rules, and its worker has to obey them.
+  async 'privacy: neither the page nor its worker can talk to anybody else'(_, camera) {
+    const { page, asked } = await visit(camera)
+    await page.locator('#camera').click()
+    await page.waitForSelector('body[data-act=playing]', { timeout: 60_000 })
+    /** Runs in both. The rule that stopped each attempt, or "sent": without a connection it would fail too, and prove nothing. */
+    const attempts = async () => {
+      const stopped = (f: () => unknown) => new Promise<string>((done) => {
+        const rule = (e: Event) => done((e as SecurityPolicyViolationEvent).effectiveDirective)
+        self.addEventListener('securitypolicyviolation', rule, { once: true })
+        setTimeout(() => {
+          self.removeEventListener('securitypolicyviolation', rule)
+          done('sent')
+        }, 1500)
+        f()
+      })
       return {
-        fetch: await attempt(() => fetch('https://example.com/', { mode: 'no-cors' })),
-        image: await new Promise((done) => {
-          const i = new Image()
-          i.onload = () => done('sent')
-          i.onerror = () => done('blocked')
-          i.src = 'https://example.com/a.png'
-        }),
-        socket: await attempt(async () => new Promise((yes, no) => { const s = new WebSocket('wss://example.com/'); s.onopen = yes; s.onerror = no })),
-        worker: headers.get('content-security-policy')?.includes("connect-src 'self'"),
+        fetch: await stopped(() => fetch('https://example.com/', { mode: 'no-cors' }).catch(() => {})),
+        socket: await stopped(() => { try { new WebSocket('wss://example.com/') } catch { /* some browsers throw */ } }),
       }
-    })
-    assert.deepEqual(answers, { fetch: 'blocked', image: 'blocked', socket: 'blocked', worker: true })
+    }
+    const blocked = { fetch: 'connect-src', socket: 'connect-src' }
+    const [worker, ...others] = page.workers()
+    assert.ok(worker && !others.length, 'one worker reads the hands')
+    assert.deepEqual({ page: await page.evaluate(attempts), worker: await worker.evaluate(attempts) }, { page: blocked, worker: blocked })
+    assert.equal(await page.evaluate(() => new Promise((done) => {
+      const i = new Image()
+      i.onload = () => done('sent')
+      i.onerror = () => done('blocked')
+      i.src = 'https://example.com/a.png'
+    })), 'blocked')
     assert.deepEqual(asked.filter((u) => !u.startsWith('https://example.com') && !u.startsWith('wss://example.com')), [])
-    return 'fetch, images and sockets blocked'
+    return 'fetch, images and sockets blocked, without help from the host'
   },
 
   async 'phone: everything fits and is large enough to touch'(browser) {
@@ -542,7 +552,7 @@ const run = async ([name, check]: (typeof chosen)[number]) => {
   }
 }
 // The ones that find hands, or that give beats at an exact moment, need the processor for themselves, and the one that opens 32 pages would slow the rest down. The others do not share anything, so they go in two groups.
-const alone = chosen.filter(([name]) => /^(camera|lesson|mouse)/.test(name))
+const alone = chosen.filter(([name]) => /^(camera|lesson|mouse|privacy)/.test(name))
 const rest = chosen.filter((c) => !alone.includes(c))
 for (const c of alone) {
   await run(c)

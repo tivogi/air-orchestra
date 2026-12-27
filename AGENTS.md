@@ -37,7 +37,7 @@ cd ../training && uv run pytest && uv run ruff check .
 
 ## Done means
 
-`node check.mjs` ends in "Everything passed", and you show its last lines. `node check.mjs web` runs one part. It is what CI runs. Tests, lint and types pass; it was played for two minutes with a real camera and with the mouse; the delay was measured and written down; the camera light goes off when leaving.
+`node check.mjs` ends in "Everything passed", and you show its last lines. `node check.mjs web` runs one part. It is what CI runs. A push to `main` that passes all of it is published at https://tivogi.github.io/air-orchestra/. Tests, lint and types pass; it was played for two minutes with a real camera and with the mouse; the delay was measured and written down; the camera light goes off when leaving.
 
 Before committing, `.claude/agents/reviewer.md` reads the change in a new session: whoever wrote it is the worst judge of it.
 

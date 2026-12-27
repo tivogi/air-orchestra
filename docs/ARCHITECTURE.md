@@ -80,7 +80,7 @@ Press D to see them, with the number of notes that were late. Most of the delay 
 
 ## Privacy
 
-The page's policy allows connections only to its own files. A worker obeys the headers it was served with and not the policy of its page, so the policy is sent as a header too, from the `_headers` file. If you host this somewhere that ignores that file, configure the header. `npm run e2e` checks that requests, images and sockets to other sites fail, and that a whole performance asks nothing from anybody else.
+The page's policy allows connections only to its own files. The worker that reads the hands starts from a few words of the page and not from its file, because only then does it obey the page. A worker started from a file obeys the headers of the host, and GitHub Pages sends none of ours. A browser that refuses this start uses the file, and there the promise rests on the code, which has nowhere to send a picture. A test asks the real worker to talk to another site and checks that the policy stops it. `npm run e2e` checks that requests, images and sockets to other sites fail, and that a whole performance asks nothing from anybody else.
 
 There are no analytics. The only things stored are the language and whether the first lesson was already seen.
 

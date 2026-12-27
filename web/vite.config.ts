@@ -9,7 +9,7 @@ import manifest from './package.json' with { type: 'json' }
 export const POLICY = [
   "default-src 'none'",
   "script-src 'self' 'wasm-unsafe-eval'",
-  "worker-src 'self'",
+  "worker-src 'self' blob:",
   "connect-src 'self'",
   "style-src 'self'",
   "img-src 'self' blob:",
@@ -25,9 +25,9 @@ const HEADERS = {
 }
 
 /**
- * Written twice on purpose. A worker obeys the headers it was served with and
- * not the policy of its page, so the host must send them: `_headers` says so to
- * Cloudflare Pages and Netlify. The tag in the page covers hosts that ignore it.
+ * Written twice on purpose. The tag in the page is enough, also for its worker (see `input/camera.ts`), and is
+ * all there is on GitHub Pages. `_headers` adds the rest on Cloudflare Pages and Netlify.
+ * The checks serve the page without headers, so what they prove does not depend on the host.
  */
 const policy = (): Plugin => ({
   name: 'policy',
@@ -63,5 +63,4 @@ export default defineConfig({
   build: { target: 'es2023', assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   worker: { format: 'es' },
   plugins: [policy(), preview(), licences()],
-  preview: { headers: HEADERS },
 })
