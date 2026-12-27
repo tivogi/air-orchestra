@@ -374,11 +374,6 @@ const checks: Record<string, (browser: Browser, camera: Browser, dark: Browser, 
     return `${sizes.length} screens, 2 languages`
   },
 
-  async 'camera: a hand is found, however slow the computer'(_, camera) {
-    const ms = await pace(camera)
-    return `${ms} ms from the camera to the answer`
-  },
-
   async 'camera: a filmed hand conducts'(_, camera) {
     const { page, asked, errors } = await visit(camera)
     await page.keyboard.press('d')
@@ -517,28 +512,6 @@ const checks: Record<string, (browser: Browser, camera: Browser, dark: Browser, 
   },
 }
 
-/**
- * These follow a hand in real time, so they need a computer that can. The free machines of GitHub have
- * no graphics card and take 400 ms per picture; the computer where this was written, without its card, 75.
- * There, these are not measured and say so. The hand still has to be found.
- */
-const LIVE = ['camera: a filmed hand conducts', 'camera: a hand that speeds up does not silence the orchestra', 'camera lesson: a filmed hand is found, bounces and moves on']
-const ENOUGH = 200
-let measured: number | null = null
-/** Milliseconds from the camera to the answer, once the page has heard a tempo in the filmed hand. */
-async function pace(camera: Browser): Promise<number> {
-  if (measured !== null) return measured
-  const { page } = await visit(camera)
-  await page.keyboard.press('d')
-  await page.locator('#camera').click()
-  await page.waitForFunction(() => /= *\d/.test(document.querySelector('#tempo')!.textContent!), null, { timeout: 60_000 })
-  await page.waitForTimeout(4000)
-  const gauge = await text(page, 'gauge')
-  measured = Number(/camera to answer (\d+) ms/.exec(gauge)?.[1] ?? NaN)
-  assert.ok(measured > 0, gauge)
-  return measured
-}
-
 const wanted = process.argv.slice(2)
 const server = await preview({ preview: { port: PORT, strictPort: true } })
 const browser = await chromium.launch(options)
@@ -552,11 +525,6 @@ let failed = 0
 const chosen = Object.entries(checks).filter(([name]) => !wanted.length || wanted.some((w) => name.startsWith(w)))
 const run = async ([name, check]: (typeof chosen)[number]) => {
   try {
-    if (LIVE.includes(name)) {
-      const ms = await pace(camera)
-      await leave()
-      if (ms > ENOUGH) return console.log(`--    ${name} (not measured: this computer takes ${ms} ms per picture, and it needs ${ENOUGH})`)
-    }
     console.log(`ok    ${name} (${await check(browser, camera, dark, hurried)})`)
   } catch (error) {
     failed++
