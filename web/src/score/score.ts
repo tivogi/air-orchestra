@@ -3,10 +3,10 @@ import ode from './ode.json' with { type: 'json' }
 /** [beat, length, midi]. */
 export type Note = [number, number, number]
 
-export type SectionId = 'low' | 'violins' | 'winds' | 'brass' | 'drums'
+type SectionId = 'low' | 'violins' | 'winds' | 'brass' | 'drums'
 
-export interface Part { id: string; written: Note[]; early: Note[] }
-export interface Section { id: SectionId; entry: number; instruments: Part[] }
+interface Part { id: string; written: Note[]; early: Note[] }
+interface Section { id: SectionId; entry: number; instruments: Part[] }
 
 export interface Score {
   beats: number

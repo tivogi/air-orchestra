@@ -39,6 +39,7 @@ async function show(k: number): Promise<void> {
       await image.decode()
       const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 480 })
       const g = canvas.getContext('2d')!
+      // oxlint-disable-next-line no-eval -- a function of the tests, sent to a blank page as text
       const draw = eval(paint)
       const out = pictures.map((heights, i) => {
         draw(g, image, heights)

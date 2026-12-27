@@ -13,7 +13,7 @@
  */
 import { Random } from './random.ts'
 
-export interface Stroke { from: number; to: number; size: number }
+interface Stroke { from: number; to: number; size: number }
 
 export interface Performance {
   /** One stroke per beat, upbeats included: `to` is the moment of the beat. */

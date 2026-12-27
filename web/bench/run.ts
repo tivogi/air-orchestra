@@ -128,7 +128,7 @@ if (publish) {
 function spearman(a: number[], b: number[]): number {
   const rank = (v: number[]) => {
     const order = v.map((x, i) => [x, i] as const).sort((p, q) => p[0] - q[0])
-    const out = new Array<number>(v.length)
+    const out: number[] = Array.from({ length: v.length })
     // Equal values share the middle of their places.
     for (let i = 0; i < order.length; ) {
       let j = i

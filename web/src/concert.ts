@@ -13,7 +13,7 @@ const ABANDONED = 5
 /** Pictures do not arrive at an even pace, so notes are decided this much sooner than they strictly need. */
 const MARGIN = 0.012
 
-export interface Moment { beat: number; time: number; level: number }
+interface Moment { beat: number; time: number; level: number }
 
 /** What somebody did with the piece. The poster is drawn from this. */
 export interface Journey {

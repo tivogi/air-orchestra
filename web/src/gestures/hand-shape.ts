@@ -8,9 +8,8 @@ export interface HandShape {
   open: number
 }
 
-/** The bars were chosen on practice people: see docs/EVALUATION.md. */
+/** This bar was chosen on practice people: see docs/EVALUATION.md. */
 export const FIST_AT = weights.fist_at
-export const OPEN_AT = weights.open_at
 
 const [WRIST, INDEX, LITTLE] = [0, 5, 17]
 const OTHERS = Array.from({ length: 21 }, (_, i) => i).filter((i) => i !== WRIST && i !== INDEX && i !== LITTLE)

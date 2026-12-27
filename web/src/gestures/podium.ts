@@ -45,7 +45,7 @@ export const CONDUCTOR: Manner = { expects: 0.15, early: -0.05, coast: 2 }
 export const BEGINNER: Manner = { ...VISITOR, forgives: 2 }
 
 /** What a computer with a webcam usually needs from a movement to the sound that was prepared for it. */
-export const WEBCAM = 0.16
+const WEBCAM = 0.16
 
 export function timing(manner: Manner, ahead = WEBCAM): PodiumOptions {
   return { ahead, lead: Math.max(manner.expects, ahead - manner.early), coast: manner.coast, forgives: manner.forgives ?? 0 }
@@ -70,7 +70,7 @@ const CLEAR = 1 / 3
  * its mind. `sure` makes that easier as the fall goes on, and `least` is what
  * the hand always counts for.
  */
-export const TRUST = { near: 0.2, sure: 0.08, soft: 0.04, least: 0.2, early: 0.1 }
+const TRUST = { near: 0.2, sure: 0.08, soft: 0.04, least: 0.2, early: 0.1 }
 
 export class Podium {
   private options: PodiumOptions

@@ -6,8 +6,8 @@ import { SIGN, TUNE, tempoWord } from './notation.ts'
 
 export interface Words { title: string; line: string; lasted: string; tempo: string; held: string; called: string; music: string; signature: string }
 
-export const W = 1080
-export const H = 1350
+const W = 1080
+const H = 1350
 /** Drawn at twice its size, so that the notes stay sharp when somebody prints it or zooms in. */
 const SHARP = 2
 /** A line for each phrase of four bars, which is how the tune is built. */

@@ -101,6 +101,7 @@ export async function fakeCamera(browser: Browser, folder: URL, movie = CALM): P
       await image.decode()
       const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 480 })
       const g = canvas.getContext('2d')!
+      // oxlint-disable-next-line no-eval -- a function of this file, sent to the test page as text
       const draw = eval(paint)
       return exposures.map((heights) => {
         draw(g, image, heights)

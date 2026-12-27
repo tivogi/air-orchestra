@@ -22,7 +22,7 @@ export interface StrokeOptions {
   apart: number
 }
 
-export const STROKE: StrokeOptions = { minCutoff: 7, beta: 25, down: 0.25, up: 0.1, least: 0.03, forget: 0.7, apart: 0.24 }
+const STROKE: StrokeOptions = { minCutoff: 7, beta: 25, down: 0.25, up: 0.1, least: 0.03, forget: 0.7, apart: 0.24 }
 
 export type StrokeEvent =
   /** The hand began to rise from stillness. */

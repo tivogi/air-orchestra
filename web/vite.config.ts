@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
+import manifest from './package.json' with { type: 'json' }
 
 /**
  * What the page is allowed to do. The camera's pictures cannot leave because
@@ -46,10 +48,20 @@ const preview = (): Plugin => ({
   transformIndexHtml: (html) => html.replaceAll('%SITE%', process.env.SITE ?? '.'),
 })
 
+/** The licence of each library and typeface travels with the page, as they ask. */
+const licences = (): Plugin => ({
+  name: 'licences',
+  apply: 'build',
+  generateBundle() {
+    const files = [...Object.keys(manifest.dependencies).map((name) => new URL(`./node_modules/${name}/LICENSE`, import.meta.url)), new URL('./fonts-license.txt', import.meta.url)]
+    this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: files.map((f) => readFileSync(f, 'utf8').trim()).join(`\n\n${'-'.repeat(80)}\n\n`) })
+  },
+})
+
 export default defineConfig({
   base: './',
   build: { target: 'es2023', assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   worker: { format: 'es' },
-  plugins: [policy(), preview()],
+  plugins: [policy(), preview(), licences()],
   preview: { headers: HEADERS },
 })

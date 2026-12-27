@@ -10,7 +10,7 @@ export const DYNAMICS = ['\uE52B', '\uE520', '\uE52C', '\uE52D', '\uE522', '\uE5
 const STEPS: Record<number, number> = { 0: 0, 1: 0, 2: 1, 4: 2, 5: 3, 6: 3, 7: 4, 8: 4, 9: 5, 11: 6 }
 
 /** Place on the staff in treble clef: 0 is the bottom line, 1 the first space. */
-export function position(midi: number): number {
+function position(midi: number): number {
   return (Math.floor(midi / 12) - 5) * 7 + STEPS[midi % 12]! - 2
 }
 
