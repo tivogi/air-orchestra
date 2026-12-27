@@ -7,7 +7,7 @@
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { chromium, type Browser, type Page } from 'playwright-core'
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core'
 import { preview } from 'vite'
 import { WORDS } from '../src/words.ts'
 import { FAST, HURRIED, PERIOD, darkCamera, fakeCamera, seconds as length } from './fake-camera.ts'
@@ -49,10 +49,14 @@ async function faults(page: Page): Promise<string[]> {
 }
 
 interface Visit { page: Page; asked: string[]; errors: string[] }
+/** The ones still open. A page left behind keeps looking for hands and takes the processor from the next check. */
+const visits: BrowserContext[] = []
+const leave = () => Promise.all(visits.splice(0).map((v) => v.close()))
 
 /** `lesson` is somebody who comes for the first time. The other checks are about somebody who already had the lesson. */
 async function visit(browser: Browser, query = '?l=en', size = { width: 1280, height: 720 }, permissions = ['camera'], lesson = false): Promise<Visit> {
   const context = await browser.newContext({ viewport: size, permissions })
+  visits.push(context)
   if (!lesson) await context.addInitScript(() => localStorage.setItem('lesson', 'done'))
   const page = await context.newPage()
   const asked: string[] = []
@@ -530,7 +534,10 @@ const run = async ([name, check]: (typeof chosen)[number]) => {
 // The ones that find hands, or that give beats at an exact moment, need the processor for themselves, and the one that opens 32 pages would slow the rest down. The others do not share anything, so they go in two groups.
 const alone = chosen.filter(([name]) => /^(camera|lesson|mouse)/.test(name))
 const rest = chosen.filter((c) => !alone.includes(c))
-for (const c of alone) await run(c)
+for (const c of alone) {
+  await run(c)
+  await leave()
+}
 await Promise.all(rest.filter((_, i) => i % 2 === 0).map(run))
 await Promise.all(rest.filter((_, i) => i % 2 === 1).map(run))
 await Promise.all([browser.close(), camera.close(), dark.close(), hurried.close()])

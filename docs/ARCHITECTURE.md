@@ -74,7 +74,7 @@ Press D to see them, with the number of notes that were late. Most of the delay 
 | There is little light | The worker measures the average light of the picture, twelve dots in one of every fifteen pictures, and only that number leaves it |
 | A beginner moves sideways, or too little | The lookout says which one, if no stroke was understood in 2.4 seconds |
 | The mouse or the finger goes to press something | The orchestra goes on alone for four seconds, at the same tempo and volume |
-| There is no graphics card, or it is slow | The detector runs on the processor. It is checked at the start, and again after 15 pictures, because browsers can imitate a card ten times slower |
+| There is no graphics card, or it is slow | The detector runs on the processor. Browsers can imitate a card ten times slower, and not all of them admit it, so its name is read at the start and its speed is measured with the first 15 pictures |
 | The tab is hidden | Pause: the sound stops and the camera light goes off |
 | A sample does not arrive | The performance does not start, and the button can be pressed again |
 
