@@ -2,7 +2,9 @@
 
 Move your hand in front of a webcam as if you were bouncing a ball, and an orchestra plays Beethoven's Ode to Joy with you. It speeds up with you, gets louder with you, and when you hold still, it waits. You do not need to know any music: the page teaches you while you play.
 
-![The staff bends under a gloved hand holding a baton, while the instruments of the orchestra play below](web/public/share.png)
+[![A gloved hand beats time with a baton and the staff bends with it. It speeds up, grows, and stops: the orchestra holds its chord](docs/img/conduct.gif)](docs/video/air-orchestra.mp4)
+
+[Watch the video](docs/video/air-orchestra.mp4), 33 seconds with sound. The hand in it follows a script.
 
 No server, no account, no installation. The video never leaves the page, and you can check that.
 
@@ -68,6 +70,8 @@ We wrote those clumsy hands, so the table compares the two modes. It does not sa
 | Hold still, or sway without falling | The same, or stop pressing | Holds the chord until you move |
 | Point at somebody with the other hand | Click or tap them, or 1 to 5 | They join in |
 | Close the other hand | C | Silence |
+
+![The five sections awake under the staff, the baton in the air and the tempo in the corner](docs/img/play.png)
 
 Beethoven wrote half note = 80. Whoever learnt to conduct can beat it in two, from "How it works" or with `?in=2`.
 
