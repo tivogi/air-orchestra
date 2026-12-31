@@ -351,6 +351,41 @@ const checks: Record<string, (browser: Browser, camera: Browser, dark: Browser, 
     return '3 screens'
   },
 
+  async 'stage: the whole orchestra fits, on every shape of screen'(browser) {
+    const sizes = [[1920, 950], [1280, 720], [1000, 700], [680, 642], [1050, 1010], [768, 1024], [844, 390], [390, 844], [320, 640]] as const
+    const bad: string[] = []
+    for (const [width, height] of sizes) {
+      const context = await browser.newContext({ viewport: { width, height } })
+      const page = await context.newPage()
+      await page.addInitScript(() => localStorage.setItem('lesson', 'done'))
+      await page.goto(HOME)
+      await page.locator('#pointer').press('Enter')
+      await page.waitForSelector('body[data-act=playing]')
+      await page.evaluate(() => { for (const b of document.querySelectorAll<HTMLElement>('#stage button[aria-pressed=false]')) b.click() })
+      await page.waitForTimeout(700)
+      const shot = (await page.screenshot({ type: 'png' })).toString('base64')
+      // At the sides of the stage there is only velvet: any other colour is an instrument that goes out.
+      const other = await page.evaluate(async ({ shot, from }) => {
+        const picture = await createImageBitmap(new Blob([Uint8Array.from(atob(shot), (c) => c.charCodeAt(0))], { type: 'image/png' }))
+        const canvas = new OffscreenCanvas(picture.width, picture.height)
+        const g = canvas.getContext('2d')!
+        g.drawImage(picture, 0, 0)
+        const top = Math.round(picture.height * from)
+        const count = (x: number) => {
+          const d = g.getImageData(x, top, 3, picture.height - top).data
+          let n = 0
+          for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i]! - 0x7a) + Math.abs(d[i + 1]! - 0x1e) + Math.abs(d[i + 2]! - 0x48) > 12) n++
+          return n
+        }
+        return [count(0), count(picture.width - 3)]
+      }, { shot, from: height > width * 1.05 ? 0.66 : 0.72 })
+      if (other[0] || other[1]) bad.push(`${width}x${height}: ${other[0]} pixels at the left, ${other[1]} at the right`)
+      await context.close()
+    }
+    assert.deepEqual(bad, [])
+    return `${sizes.length} screens`
+  },
+
   async 'large letters: at 200% everything can still be read and reached'(browser) {
     const sizes = [[1280, 720], [390, 844], [320, 568]] as const
     for (const [width, height] of sizes) for (const l of ['es', 'en']) {

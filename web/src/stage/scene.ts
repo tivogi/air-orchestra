@@ -98,7 +98,7 @@ export class Scene {
     this.sharp = Math.min(devicePixelRatio || 1, 2)
     this.canvas.width = Math.round(W * this.sharp)
     this.canvas.height = Math.round(H * this.sharp)
-    const height = Math.min(H * (tall ? 0.152 : low ? 0.25 : 0.265), W * (tall ? 0.34 : 0.21))
+    const height = Math.min(H * (tall ? 0.152 : low ? 0.25 : 0.265), W * (tall ? 0.34 : 0.168))
     const stands = SECTIONS.map((id) => {
       const x = SEATS[id]!
       if (!tall) return { x: W * x, foot: floor + (H - floor) * 0.74 - Math.cos((x - 0.5) * 3) * H * 0.02, height: height * SIZES[id]! }

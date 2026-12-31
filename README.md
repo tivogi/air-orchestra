@@ -8,7 +8,7 @@ Move your hand in front of a webcam as if you were bouncing a ball, and an orche
 
 The whole story, 33 seconds with sound. The hand in it follows a script.
 
-https://github.com/user-attachments/assets/3407d547-ca38-477f-9189-62a404e80f2d
+https://github.com/user-attachments/assets/c819e966-fc54-4222-82d3-399593970985
 
 No server, no account, no installation. The video never leaves the page, and you can check that.
 
