@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Learns to tell a fist from an open hand, and measures it on people it never saw"
 requires-python = ">=3.12"
 license = "LicenseRef-PolyForm-Strict-1.0.0"
-dependencies = ["numpy>=2", "scipy>=1.14", "scikit-learn>=1.6"]
+dependencies = ["numpy>=2.6.0", "scipy>=1.14", "scikit-learn>=1.6"]
 
 [project.scripts]
 hands = "hands.cli:main"
